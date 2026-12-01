@@ -1,0 +1,3041 @@
+openapi: 3.1.0
+info:
+  title: TezHelp API
+  version: 1.0.0
+  description: 'Every endpoint behind the TezHelp family, manager and vendor apps. Hosted on Supabase: Auth (phone OTP), REST
+    (PostgREST over tables with row-level security), RPC (Postgres functions that change state), Storage, Edge Functions (integrations)
+    and Realtime (requests, messages, job_offers, maintenance_tasks).
+
+
+    All REST/RPC calls send `apikey: <anon key>` and `Authorization: Bearer <access token>`. Errors from RPCs return a code
+    in `message`: not_signed_in, forbidden, consent_required, home_exists, invalid_state, over_approval_limit, admin_only,
+    signups_closed, offer_expired, proof_photos_required, bill_required, bill_exceeds_estimate.'
+servers:
+- url: https://<project-ref>.supabase.co
+security:
+- bearer: []
+  apikey: []
+tags:
+- name: Auth
+- name: Onboarding
+- name: House layer
+- name: People layer
+- name: Requests
+- name: Vendor
+- name: Operations
+- name: Payments
+- name: AI
+- name: Storage
+- name: Account
+- name: Admin
+- name: Webhooks
+- name: Ops
+paths:
+  /auth/v1/otp:
+    post:
+      tags:
+      - Auth
+      summary: Send login OTP by SMS
+      description: '**Who:** anyone'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '+919876543210'
+      security: []
+  /auth/v1/verify:
+    post:
+      tags:
+      - Auth
+      summary: Verify OTP, returns session (access + refresh token)
+      description: '**Who:** anyone'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  refresh_token:
+                    type: string
+                  expires_in:
+                    type: integer
+                  user:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                token:
+                  type: string
+                  example: '123456'
+                type:
+                  type: string
+                  enum:
+                  - sms
+      security: []
+  /auth/v1/token:
+    post:
+      tags:
+      - Auth
+      summary: Refresh session
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+      security: []
+      parameters:
+      - name: grant_type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - refresh_token
+  /auth/v1/logout:
+    post:
+      tags:
+      - Auth
+      summary: Sign out
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /rest/v1/societies:
+    get:
+      tags:
+      - House layer
+      summary: 'List societies: Search societies (name ilike)'
+      description: '**Who:** any signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: &id001
+      - name: select
+        in: query
+        schema:
+          type: string
+        example: '*'
+      - &id002
+        name: <column>
+        in: query
+        schema:
+          type: string
+        description: PostgREST filter, e.g. home_id=eq.<uuid>
+  /rest/v1/homes:
+    get:
+      tags:
+      - House layer
+      summary: 'List homes: Homes I live in or manage, incl. completeness and wallet_balance'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/rooms:
+    get:
+      tags:
+      - House layer
+      summary: 'List rooms: Rooms of a home'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - House layer
+      summary: Create rooms
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - House layer
+      summary: Update rooms (filter with query params)
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/assets:
+    get:
+      tags:
+      - House layer
+      summary: 'List assets: Appliances & assets (label data, warranty, service dates)'
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - House layer
+      summary: Create assets
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - House layer
+      summary: Update assets (filter with query params)
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/house_systems:
+    get:
+      tags:
+      - House layer
+      summary: 'List house_systems: Electrical, water, gas, inverter… with location notes'
+      description: '**Who:** read: residents, manager · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - House layer
+      summary: Create house_systems
+      description: '**Who:** read: residents, manager · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - House layer
+      summary: Update house_systems (filter with query params)
+      description: '**Who:** read: residents, manager · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/known_issues:
+    get:
+      tags:
+      - House layer
+      summary: 'List known_issues: Recurring problems and vendor notes'
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - House layer
+      summary: Create known_issues
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - House layer
+      summary: Update known_issues (filter with query params)
+      description: '**Who:** read: residents, manager, vendor with open job · write: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/maintenance_tasks:
+    get:
+      tags:
+      - House layer
+      summary: 'List maintenance_tasks: Planned maintenance generated from assets'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/home_vendors:
+    get:
+      tags:
+      - House layer
+      summary: 'List home_vendors: Vendors who have worked on a home (view)'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/residencies:
+    get:
+      tags:
+      - People layer
+      summary: 'List residencies: Stays (owner/tenant/family), approval limits, household'
+      description: '**Who:** self, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/staff:
+    get:
+      tags:
+      - People layer
+      summary: 'List staff: Cook, maid, driver… for my residency'
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - People layer
+      summary: Create staff
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - People layer
+      summary: Update staff (filter with query params)
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/staff_leaves:
+    get:
+      tags:
+      - People layer
+      summary: 'List staff_leaves: Staff leave and backup needs'
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - People layer
+      summary: Create staff_leaves
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - People layer
+      summary: Update staff_leaves (filter with query params)
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/bills:
+    get:
+      tags:
+      - People layer
+      summary: 'List bills: Dues, utilities, insurance, renewals'
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - People layer
+      summary: Create bills
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - People layer
+      summary: Update bills (filter with query params)
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/documents:
+    get:
+      tags:
+      - People layer
+      summary: 'List documents: Lease, insurance, invoices (files in storage)'
+      description: '**Who:** my residency, manager; house docs: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - People layer
+      summary: Create documents
+      description: '**Who:** my residency, manager; house docs: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - People layer
+      summary: Update documents (filter with query params)
+      description: '**Who:** my residency, manager; house docs: manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/preferences:
+    get:
+      tags:
+      - People layer
+      summary: 'List preferences: Visit hours, house rules, channel'
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - People layer
+      summary: Create preferences
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - People layer
+      summary: Update preferences (filter with query params)
+      description: '**Who:** my residency, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/vendors:
+    get:
+      tags:
+      - Operations
+      summary: 'List vendors: Vendor directory'
+      description: '**Who:** any signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/requests:
+    get:
+      tags:
+      - Operations
+      summary: 'List requests: Requests with status, triage, slot, estimate, job step'
+      description: '**Who:** residents, manager, assigned vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/request_queue:
+    get:
+      tags:
+      - Operations
+      summary: 'List request_queue: Manager queue view (unit, sla_at_risk)'
+      description: '**Who:** manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/request_events:
+    get:
+      tags:
+      - Operations
+      summary: 'List request_events: Request timeline'
+      description: '**Who:** residents, manager, assigned vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/job_offers:
+    get:
+      tags:
+      - Operations
+      summary: 'List job_offers: Vendor offers'
+      description: '**Who:** vendor, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/bill_lines:
+    get:
+      tags:
+      - Operations
+      summary: 'List bill_lines: Itemised job bill'
+      description: '**Who:** residents, manager, assigned vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/proof_photos:
+    get:
+      tags:
+      - Operations
+      summary: 'List proof_photos: Before/after photo records'
+      description: '**Who:** read: residents, manager, vendor · insert: vendor while in progress'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+    post:
+      tags:
+      - Operations
+      summary: Create proof_photos
+      description: '**Who:** read: residents, manager, vendor · insert: vendor while in progress'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    patch:
+      tags:
+      - Operations
+      summary: Update proof_photos (filter with query params)
+      description: '**Who:** read: residents, manager, vendor · insert: vendor while in progress'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - *id002
+  /rest/v1/messages:
+    get:
+      tags:
+      - Operations
+      summary: 'List messages: Home conversation (app + WhatsApp)'
+      description: '**Who:** residents (from start of stay), manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/subscriptions:
+    get:
+      tags:
+      - Payments
+      summary: 'List subscriptions: Plan subscriptions'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/wallet_ledger:
+    get:
+      tags:
+      - Payments
+      summary: 'List wallet_ledger: Wallet top-ups and job charges'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/payouts:
+    get:
+      tags:
+      - Payments
+      summary: 'List payouts: Vendor payouts'
+      description: '**Who:** vendor (own), admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/app_settings:
+    get:
+      tags:
+      - Admin
+      summary: 'List app_settings: Platform controls (read by all apps)'
+      description: '**Who:** any signed-in user · write via admin_set_setting'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/admin_audit_log:
+    get:
+      tags:
+      - Admin
+      summary: 'List admin_audit_log: Every admin action'
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters: *id001
+  /rest/v1/profiles:
+    patch:
+      tags:
+      - Auth
+      summary: Update my profile (name, language, expo_push_token)
+      description: '**Who:** self'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: string
+                language:
+                  type: string
+                expo_push_token:
+                  type: string
+  /rest/v1/rpc/find_home:
+    post:
+      tags:
+      - Onboarding
+      summary: Does this home exist? Returns id only, never contents
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    home_id:
+                      type: string
+                      format: uuid
+                    has_history:
+                      type: boolean
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_society:
+                  type: string
+                  format: uuid
+                p_tower:
+                  type: string
+                p_unit:
+                  type: string
+  /rest/v1/rpc/create_home:
+    post:
+      tags:
+      - Onboarding
+      summary: Create home + my verified residency + rooms (requires consent)
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_society:
+                  type: string
+                  format: uuid
+                p_tower:
+                  type: string
+                p_unit:
+                  type: string
+                p_home_type:
+                  type: string
+                  enum:
+                  - flat
+                  - villa
+                  - independent_house
+                p_bhk:
+                  type: integer
+                p_floor:
+                  type: integer
+                p_kind:
+                  type: string
+                  enum:
+                  - owner
+                  - tenant
+                  - family_member
+                  - nri_owner
+                p_adults:
+                  type: integer
+                p_kids:
+                  type: integer
+                p_pets:
+                  type: string
+                p_rooms:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      kind:
+                        type: string
+                      name:
+                        type: string
+                p_address:
+                  type: string
+                p_consent:
+                  type: boolean
+  /rest/v1/rpc/claim_home:
+    post:
+      tags:
+      - Onboarding
+      summary: Request to join an existing home (pending until verified)
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_kind:
+                  type: string
+                p_consent:
+                  type: boolean
+  /rest/v1/rpc/verify_residency:
+    post:
+      tags:
+      - Onboarding
+      summary: Approve a claim
+      description: '**Who:** manager, verified owner'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_residency:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/add_household_items:
+    post:
+      tags:
+      - Onboarding
+      summary: '''What''s in your home'' checklist → placeholder assets'
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      category:
+                        type: string
+                      count:
+                        type: integer
+  /rest/v1/rpc/book_audit:
+    post:
+      tags:
+      - Onboarding
+      summary: Book the free home audit
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_slot_start:
+                  type: string
+                  format: date-time
+  /rest/v1/rpc/refresh_completeness:
+    post:
+      tags:
+      - Onboarding
+      summary: Recompute profile score (also automatic via triggers)
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                h:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/create_request:
+    post:
+      tags:
+      - Requests
+      summary: Raise a request
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_title:
+                  type: string
+                p_detail:
+                  type: string
+                p_asset:
+                  type: string
+                  format: uuid
+                p_source:
+                  type: string
+                  enum:
+                  - app
+                  - whatsapp
+                  - calendar
+                  - manager
+  /rest/v1/rpc/send_message:
+    post:
+      tags:
+      - Requests
+      summary: Post to the home conversation
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_body:
+                  type: string
+                p_media:
+                  type: string
+  /rest/v1/rpc/propose_fix:
+    post:
+      tags:
+      - Requests
+      summary: Vendor + slot + estimate → awaiting family approval
+      description: '**Who:** manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+                p_vendor:
+                  type: string
+                  format: uuid
+                p_slot_start:
+                  type: string
+                  format: date-time
+                p_slot_end:
+                  type: string
+                  format: date-time
+                p_estimate:
+                  type: integer
+                p_message:
+                  type: string
+  /rest/v1/rpc/approve_request:
+    post:
+      tags:
+      - Requests
+      summary: Approve (checks approval limit) → job offer to vendor
+      description: '**Who:** residents'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+  /rest/v1/rpc/cancel_request:
+    post:
+      tags:
+      - Requests
+      summary: Cancel before work starts
+      description: '**Who:** residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+  /rest/v1/rpc/rate_request:
+    post:
+      tags:
+      - Requests
+      summary: Rate a completed job (updates vendor rating)
+      description: '**Who:** residents'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+                p_rating:
+                  type: integer
+                p_comment:
+                  type: string
+  /rest/v1/rpc/respond_job_offer:
+    post:
+      tags:
+      - Vendor
+      summary: Accept or decline an offer
+      description: '**Who:** vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_offer:
+                  type: string
+                  format: uuid
+                p_accept:
+                  type: boolean
+  /rest/v1/rpc/advance_job:
+    post:
+      tags:
+      - Vendor
+      summary: accepted → on_the_way → working
+      description: '**Who:** vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+  /rest/v1/rpc/submit_job:
+    post:
+      tags:
+      - Vendor
+      summary: Bill lines + photos required → completed, wallet charged, payout queued, asset service date updated
+      description: '**Who:** vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+                p_lines:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      label:
+                        type: string
+                      amount:
+                        type: integer
+  /rest/v1/rpc/move_out:
+    post:
+      tags:
+      - Account
+      summary: 'End a stay: people layer archived, house record kept and de-identified'
+      description: '**Who:** self, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_residency:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/my_residency:
+    post:
+      tags:
+      - Account
+      summary: My active residency id for a home
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                h:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/my_vendor_id:
+    post:
+      tags:
+      - Account
+      summary: My vendor id
+      description: '**Who:** vendor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+  /rest/v1/rpc/is_manager_of:
+    post:
+      tags:
+      - Account
+      summary: Am I this home's manager?
+      description: '**Who:** signed-in user'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: boolean
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                h:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/admin_overview:
+    post:
+      tags:
+      - Admin
+      summary: All KPIs, requests by status and alerts in one call
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+  /rest/v1/rpc/admin_set_role:
+    post:
+      tags:
+      - Admin
+      summary: Change a user's role (family, manager, vendor, admin)
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_user:
+                  type: string
+                  format: uuid
+                p_role:
+                  type: string
+                  enum:
+                  - family
+                  - manager
+                  - vendor
+                  - admin
+  /rest/v1/rpc/admin_set_suspended:
+    post:
+      tags:
+      - Admin
+      summary: Suspend or restore an account (all data access stops); use admin-users to also block sign-in
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_user:
+                  type: string
+                  format: uuid
+                p_suspended:
+                  type: boolean
+                p_reason:
+                  type: string
+  /rest/v1/rpc/admin_update_profile:
+    post:
+      tags:
+      - Admin
+      summary: Rename a user
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_user:
+                  type: string
+                  format: uuid
+                p_full_name:
+                  type: string
+  /rest/v1/rpc/admin_save_society:
+    post:
+      tags:
+      - Admin
+      summary: Create or update a society and its default manager
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_id:
+                  type: string
+                  format: uuid
+                p_name:
+                  type: string
+                p_locality:
+                  type: string
+                p_city:
+                  type: string
+                p_pin:
+                  type: string
+                p_manager:
+                  type: string
+                  format: uuid
+                p_notes:
+                  type: string
+  /rest/v1/rpc/admin_assign_manager:
+    post:
+      tags:
+      - Admin
+      summary: Move a home (or every home in a society) to a manager
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_manager:
+                  type: string
+                  format: uuid
+                p_society:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/admin_verify_residency:
+    post:
+      tags:
+      - Admin
+      summary: Verify a pending home claim
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_residency:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/admin_reject_residency:
+    post:
+      tags:
+      - Admin
+      summary: Reject a pending home claim
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_residency:
+                  type: string
+                  format: uuid
+                p_reason:
+                  type: string
+  /rest/v1/rpc/admin_save_vendor:
+    post:
+      tags:
+      - Admin
+      summary: Create or update a vendor; links their login by phone
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_id:
+                  type: string
+                  format: uuid
+                p_name:
+                  type: string
+                p_person:
+                  type: string
+                p_phone:
+                  type: string
+                p_trades:
+                  type: array
+                  items:
+                    type: string
+  /rest/v1/rpc/admin_set_vendor_status:
+    post:
+      tags:
+      - Admin
+      summary: Activate/deactivate a vendor, set KYC verified
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_vendor:
+                  type: string
+                  format: uuid
+                p_active:
+                  type: boolean
+                p_kyc:
+                  type: boolean
+  /rest/v1/rpc/admin_reassign_vendor:
+    post:
+      tags:
+      - Admin
+      summary: Give a request to another vendor (new offer if already booked)
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+                p_vendor:
+                  type: string
+                  format: uuid
+  /rest/v1/rpc/admin_cancel_request:
+    post:
+      tags:
+      - Admin
+      summary: Cancel any request that isn't completed
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_request:
+                  type: string
+                p_reason:
+                  type: string
+  /rest/v1/rpc/admin_wallet_adjust:
+    post:
+      tags:
+      - Admin
+      summary: Credit or debit a home's wallet with a reason
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_home:
+                  type: string
+                  format: uuid
+                p_amount:
+                  type: integer
+                p_reason:
+                  type: string
+  /rest/v1/rpc/admin_set_payout_status:
+    post:
+      tags:
+      - Admin
+      summary: Retry a failed payout or mark it paid
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_payout:
+                  type: string
+                  format: uuid
+                p_status:
+                  type: string
+                  enum:
+                  - pending
+                  - paid
+  /rest/v1/rpc/admin_set_setting:
+    post:
+      tags:
+      - Admin
+      summary: Change a platform control (fee %, bill cap, SLA hours, switches, banner)
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_key:
+                  type: string
+                p_value: {}
+  /rest/v1/rpc/admin_set_service_interval:
+    post:
+      tags:
+      - Admin
+      summary: Set how often a category is serviced (drives every home's plan)
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_category:
+                  type: string
+                p_months:
+                  type: integer
+                p_label:
+                  type: string
+  /rest/v1/rpc/generate_due_requests:
+    post:
+      tags:
+      - Ops
+      summary: Turn maintenance due in 7 days into requests (cron)
+      description: '**Who:** service role'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+  /storage/v1/object/{bucket}/{path}:
+    post:
+      tags:
+      - Storage
+      summary: Upload a file (labels/<home_id>/…, rooms/<home_id>/…, proof/<request_id>/…, documents/<home_id>/…)
+      description: '**Who:** labels/rooms: manager · proof: assigned vendor · documents: residents, manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - labels
+          - rooms
+          - proof
+          - documents
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+  /storage/v1/object/sign/{bucket}/{path}:
+    post:
+      tags:
+      - Storage
+      summary: Signed URL to view a private file
+      description: '**Who:** anyone allowed to read the related home/request'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signedURL:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiresIn:
+                  type: integer
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+  /functions/v1/ai-triage:
+    post:
+      tags:
+      - AI
+      summary: Triage a request using the home profile; stores ai_triage, ai_draft, SLA
+      description: '**Who:** manager, or internal (x-webhook-secret)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  triage:
+                    type: object
+                    properties:
+                      summary:
+                        type: string
+                      category:
+                        type: string
+                      likely_cause:
+                        type: string
+                      urgency:
+                        type: string
+                      vendor_trade:
+                        type: string
+                      asset_id:
+                        type: string
+                      draft_reply:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                request_id:
+                  type: string
+  /functions/v1/read-label:
+    post:
+      tags:
+      - AI
+      summary: Read an appliance label photo already uploaded to labels/
+      description: '**Who:** manager'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  storage_path:
+                    type: string
+                  label:
+                    type: object
+                    properties:
+                      category:
+                        type: string
+                      brand:
+                        type: string
+                      model:
+                        type: string
+                      serial:
+                        type: string
+                      capacity:
+                        type: string
+                      manufactured_on:
+                        type: string
+                      star_rating:
+                        type: string
+                      confidence:
+                        type: string
+                      notes:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                home_id:
+                  type: string
+                  format: uuid
+                storage_path:
+                  type: string
+  /functions/v1/payments:
+    post:
+      tags:
+      - Payments
+      summary: Wallet top-up link or plan subscription (Razorpay)
+      description: '**Who:** residents'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  short_url:
+                    type: string
+                  payment_link_id:
+                    type: string
+                  subscription_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  action:
+                    const: wallet_topup
+                  home_id:
+                    type: string
+                    format: uuid
+                  amount:
+                    type: integer
+              - type: object
+                properties:
+                  action:
+                    const: subscribe
+                  home_id:
+                    type: string
+                    format: uuid
+                  plan:
+                    type: string
+                    enum:
+                    - essential
+                    - plus
+                    - family_office
+  /functions/v1/account:
+    post:
+      tags:
+      - Account
+      summary: Export my data, move out, or delete my account (DPDP)
+      description: '**Who:** self'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  action:
+                    const: export
+              - type: object
+                properties:
+                  action:
+                    const: move_out
+                  residency_id:
+                    type: string
+                    format: uuid
+              - type: object
+                properties:
+                  action:
+                    const: delete
+  /functions/v1/admin-users:
+    post:
+      tags:
+      - Admin
+      summary: Invite a user by phone with a role, or suspend/unsuspend sign-in
+      description: '**Who:** admin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  action:
+                    const: invite
+                  phone:
+                    type: string
+                  full_name:
+                    type: string
+                  role:
+                    type: string
+                    enum:
+                    - family
+                    - manager
+                    - vendor
+                    - admin
+              - type: object
+                properties:
+                  action:
+                    const: suspend
+                  user_id:
+                    type: string
+                    format: uuid
+                  reason:
+                    type: string
+              - type: object
+                properties:
+                  action:
+                    const: unsuspend
+                  user_id:
+                    type: string
+                    format: uuid
+  /functions/v1/whatsapp-webhook:
+    get:
+      tags:
+      - Webhooks
+      summary: Meta verification handshake
+      description: '**Who:** Meta'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      security: []
+      parameters:
+      - name: hub.mode
+        in: query
+        schema:
+          type: string
+      - name: hub.verify_token
+        in: query
+        schema:
+          type: string
+      - name: hub.challenge
+        in: query
+        schema:
+          type: string
+    post:
+      tags:
+      - Webhooks
+      summary: Incoming WhatsApp messages → messages + request + AI triage
+      description: '**Who:** Meta (X-Hub-Signature-256)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      security: []
+  /functions/v1/razorpay-webhook:
+    post:
+      tags:
+      - Webhooks
+      summary: payment_link.paid, payment.captured, subscription.*, payout.*
+      description: '**Who:** Razorpay (X-Razorpay-Signature)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      security: []
+  /functions/v1/notify:
+    post:
+      tags:
+      - Webhooks
+      summary: 'Database webhook: messages INSERT, requests UPDATE → WhatsApp + push'
+      description: '**Who:** Supabase DB webhook (x-webhook-secret)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                table:
+                  type: string
+                record:
+                  type: object
+                old_record:
+                  type: object
+      security: []
+  /functions/v1/scheduler:
+    post:
+      tags:
+      - Ops
+      summary: 'Hourly: due maintenance → requests, expire offers, send payouts'
+      description: '**Who:** pg_cron (x-webhook-secret)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  due_requests_created:
+                    type: integer
+                  offers_expired:
+                    type: integer
+                  payouts_sent:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      security: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    apikey:
+      type: apiKey
+      in: header
+      name: apikey
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+              error:
+                type: string
+              code:
+                type: string

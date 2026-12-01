@@ -1,0 +1,24 @@
+# Supabase project config (supabase CLI). Only TezHelp-specific settings are listed.
+project_id = "tezhelp"
+
+[auth]
+site_url = "https://app.tezhelp.in"
+additional_redirect_urls = ["tezhelp://"]
+
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+# Configure an Indian SMS provider (e.g. MSG91 via the Send SMS hook, or Twilio Verify)
+
+# Webhooks and cron are verified by their own signatures/secrets, not a user JWT.
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.scheduler]
+verify_jwt = false

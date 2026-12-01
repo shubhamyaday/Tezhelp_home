@@ -1,0 +1,18 @@
+-- Pilot seed: one society and its vendors. People (families, manager, vendor logins)
+-- are created by signing in with phone OTP; then promote the manager and vendors:
+--   update profiles set role = 'manager' where phone = '91XXXXXXXXXX';
+--   update societies set manager_id = (select id from profiles where phone = '91XXXXXXXXXX');
+--   update vendors set profile_id = (select id from profiles where phone = '91YYYYYYYYYY') where name = 'CoolCare Services';
+
+insert into societies (id, name, locality, city, pin_code, lat, lng, notes) values
+  ('00000000-0000-4000-8000-000000000001', 'Lakeside Residency', 'Whitefield', 'Bengaluru', '560066', 12.9698, 77.7500,
+   'Water supply 6–9 am and 6–9 pm. Lift booking needed for deliveries over 50 kg (call the facility desk). No drilling 1–4 pm or Sundays.')
+on conflict do nothing;
+
+insert into vendors (name, person_name, phone, trades, rating, kyc_verified_at) values
+  ('CoolCare Services', 'Ravi', '910000000001', '{ac,fridge,washing_machine,geyser}', 4.8, now()),
+  ('Sharma Plumbing', 'Deepak', '910000000002', '{plumbing,ro}', 4.9, now()),
+  ('CleanPro', 'Meena', '910000000003', '{cleaning,pest_control}', 4.7, now()),
+  ('BrightSpark Electricals', 'Imran', '910000000004', '{electrical,inverter}', 4.6, now()),
+  ('WoodWorks Carpentry', 'Suresh', '910000000005', '{carpentry}', 4.5, now())
+on conflict do nothing;

@@ -21,10 +21,10 @@ export const plans: Plan[] = [
 ];
 
 export const homes: Home[] = [
-  { id: 'h-a1204', unit: 'A-1204', society: 'Lakeside Residency', owners: 'Ananya & Rahul S.', plan: 'plus', memberSince: 'Oct 2026', notes: 'Dog at home: ask vendors to ring, not knock. No visits 1–3 pm (baby naps). Rahul approves anything over ₹2,000.' },
-  { id: 'h-b0703', unit: 'B-0703', society: 'Lakeside Residency', owners: 'Mehta family', plan: 'essential', memberSince: 'Nov 2026', notes: 'Elderly parents at home during the day.' },
-  { id: 'h-c0402', unit: 'C-0402', society: 'Lakeside Residency', owners: 'Iyer family', plan: 'plus', memberSince: 'Oct 2026', notes: 'Vegetarian kitchen.' },
-  { id: 'h-a0908', unit: 'A-0908', society: 'Lakeside Residency', owners: 'Kapoor family', plan: 'essential', memberSince: 'Nov 2026', notes: '' },
+  { id: 'h-a1204', unit: 'A-1204', society: 'DLF Park Place', owners: 'Ananya & Rahul S.', plan: 'plus', memberSince: 'Oct 2026', notes: 'Dog at home: ask vendors to ring, not knock. No visits 1–3 pm (baby naps). Rahul approves anything over ₹2,000.' },
+  { id: 'h-b0703', unit: 'B-0703', society: 'DLF Park Place', owners: 'Mehta family', plan: 'essential', memberSince: 'Nov 2026', notes: 'Elderly parents at home during the day.' },
+  { id: 'h-c0402', unit: 'C-0402', society: 'DLF Park Place', owners: 'Iyer family', plan: 'plus', memberSince: 'Oct 2026', notes: 'Vegetarian kitchen.' },
+  { id: 'h-a0908', unit: 'A-0908', society: 'DLF Park Place', owners: 'Kapoor family', plan: 'essential', memberSince: 'Nov 2026', notes: '' },
 ];
 
 export const appliances: Appliance[] = [

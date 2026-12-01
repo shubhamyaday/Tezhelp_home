@@ -7,7 +7,7 @@ import type { AdminSociety } from '@/data/adminTypes';
 import { color } from '@/theme/tokens';
 
 type Tab = 'homes' | 'societies' | 'claims';
-const EMPTY_SOC = { name: '', locality: '', city: 'Bengaluru', pinCode: '', managerId: null as string | null };
+const EMPTY_SOC = { name: '', locality: '', city: 'Gurugram', pinCode: '', managerId: null as string | null };
 
 export default function Homes() {
   const [tab, setTab] = useState<Tab>('homes');

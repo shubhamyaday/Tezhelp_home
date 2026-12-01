@@ -24,15 +24,15 @@ const users: AdminUser[] = [
 ];
 
 const societies: AdminSociety[] = [
-  { id: 'soc-lakeside', name: 'Lakeside Residency', locality: 'Whitefield', city: 'Bengaluru', pinCode: '560066', managerId: 'u-priya', managerName: 'Priya Sharma', homes: 4 },
-  { id: 'soc-palm', name: 'Palm Meadows', locality: 'Varthur Road', city: 'Bengaluru', pinCode: '560087', managerId: null, managerName: '—', homes: 0 },
+  { id: 'soc-lakeside', name: 'DLF Park Place', locality: 'Sector 54, Golf Course Road', city: 'Gurugram', pinCode: '', managerId: 'u-priya', managerName: 'Priya Sharma', homes: 4 },
+  { id: 'soc-palm', name: 'M3M Golf Estate', locality: 'Sector 65, Golf Course Extension Road', city: 'Gurugram', pinCode: '', managerId: null, managerName: '—', homes: 0 },
 ];
 
 const completeness: Record<string, number> = { 'h-a1204': 86, 'h-b0703': 41, 'h-c0402': 72, 'h-a0908': 35 };
 const wallet: Record<string, number> = { 'h-a1204': 3240, 'h-b0703': -2450, 'h-c0402': 1200, 'h-a0908': 0 };
 const homeManager: Record<string, string> = { 'h-a1204': 'u-priya', 'h-b0703': 'u-priya', 'h-c0402': 'u-priya', 'h-a0908': 'u-priya' };
 
-const claims = [{ residencyId: 'res-new-1', homeUnit: 'C-0402', society: 'Lakeside Residency', person: 'Karthik Iyer', phone: '919800000014', kind: 'family member', createdAt: '30 Nov 2026' }];
+const claims = [{ residencyId: 'res-new-1', homeUnit: 'C-0402', society: 'DLF Park Place', person: 'Karthik Iyer', phone: '919800000014', kind: 'family member', createdAt: '30 Nov 2026' }];
 
 const requests: AdminRequest[] = seed.requests.map((r, i) => ({
   id: r.id, homeId: r.homeId, unit: seed.homes.find((h) => h.id === r.homeId)?.unit ?? '—', title: r.title, status: r.status,
@@ -82,7 +82,7 @@ const intervals: ServiceInterval[] = [
 ];
 const auditLog: AuditEntry[] = [
   { id: 'a1', actor: 'Ops Admin', action: 'set setting', target: 'setting platform_fee_pct', details: 'from: 12 · to: 15', at: '28 Nov, 11:02 am' },
-  { id: 'a0', actor: 'Ops Admin', action: 'create society', target: 'society Lakeside Residency', details: '', at: '1 Oct, 10:00 am' },
+  { id: 'a0', actor: 'Ops Admin', action: 'create society', target: 'society DLF Park Place', details: '', at: '1 Oct, 10:00 am' },
 ];
 
 const listeners = new Set<() => void>();

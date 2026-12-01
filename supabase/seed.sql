@@ -4,9 +4,20 @@
 --   update societies set manager_id = (select id from profiles where phone = '91XXXXXXXXXX');
 --   update vendors set profile_id = (select id from profiles where phone = '91YYYYYYYYYY') where name = 'CoolCare Services';
 
-insert into societies (id, name, locality, city, pin_code, lat, lng, notes) values
-  ('00000000-0000-4000-8000-000000000001', 'Lakeside Residency', 'Whitefield', 'Bengaluru', '560066', 12.9698, 77.7500,
-   'Water supply 6–9 am and 6–9 pm. Lift booking needed for deliveries over 50 kg (call the facility desk). No drilling 1–4 pm or Sundays.')
+insert into societies (id, name, locality, city) values
+  ('00000000-0000-4000-8000-000000000001', 'DLF Park Place', 'Sector 54, Golf Course Road', 'Gurugram')
+on conflict do nothing;
+
+-- well-known Gurugram societies so families can find theirs; add more from Admin › Homes
+insert into societies (name, locality, city) values
+  ('DLF The Crest', 'Sector 54, Golf Course Road', 'Gurugram'),
+  ('DLF The Dahlias', 'Sector 54, Golf Course Road', 'Gurugram'),
+  ('La Lagune', 'Sector 54, Golf Course Road', 'Gurugram'),
+  ('DLF The Magnolias', 'Sector 42, Golf Course Road', 'Gurugram'),
+  ('DLF The Camellias', 'Sector 42, Golf Course Road', 'Gurugram'),
+  ('M3M Golf Estate', 'Sector 65, Golf Course Extension Road', 'Gurugram'),
+  ('Ireo Victory Valley', 'Sector 67, Golf Course Extension Road', 'Gurugram'),
+  ('Nirvana Country', 'Sector 50', 'Gurugram')
 on conflict do nothing;
 
 insert into vendors (name, person_name, phone, trades, rating, kyc_verified_at) values

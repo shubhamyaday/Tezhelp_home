@@ -231,7 +231,9 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     signOut: async () => { await sb().auth.signOut(); setD(empty); },
 
     searchSocieties: async (q) => {
-      const { data } = await sb().from('societies').select('id, name, locality, city').ilike('name', `%${q.trim()}%`).limit(8);
+      const term = q.trim().replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ');
+      const { data } = await sb().from('societies').select('id, name, locality, city')
+        .or(`name.ilike.%${term}%,locality.ilike.%${term}%`).order('name').limit(8);
       return (data ?? []).map((x: any) => ({ id: x.id, name: x.name, locality: x.locality, city: x.city }));
     },
     createHome: (input) => after((async () => {

@@ -113,7 +113,7 @@ export default function Setup() {
         {step === 0 ? (
           <>
             <Text variant="h1">Where's your home?</Text>
-            <Field label="Society or building" placeholder="Start typing, e.g. Lakeside" value={q} onChangeText={(v) => { setQ(v); setSociety(null); }} />
+            <Field label="Society or building" placeholder="Society name or sector, e.g. DLF Park Place" value={q} onChangeText={(v) => { setQ(v); setSociety(null); }} />
             {!society && results.map((r) => (
               <Pressable key={r.id} accessibilityRole="button" onPress={() => { setSociety(r); setQ(r.name); setResults([]); }}>
                 <Card><Text variant="bodyStrong">{r.name}</Text><Text variant="meta" tone={color.muted}>{r.locality}, {r.city}</Text></Card>

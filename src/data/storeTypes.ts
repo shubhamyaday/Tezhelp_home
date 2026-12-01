@@ -27,6 +27,10 @@ export interface Store {
   /** Home profile completeness (0-100) per home id. */
   completeness: Record<string, number>;
 
+  /** PIN sign-in (current). OTP functions below are kept for when SMS is switched on. */
+  pinStatus: (phone: string) => Promise<{ has_account: boolean; has_pin: boolean }>;
+  pinSignIn: (phone: string, pin: string) => Promise<Role>;
+  pinSignUp: (phone: string, pin: string, fullName: string) => Promise<Role>;
   sendOtp: (phone: string) => Promise<void>;
   verifyOtp: (phone: string, code: string) => Promise<Role>;
   /** Demo only: enter an app as a role without signing in. */
@@ -44,6 +48,9 @@ export interface Store {
 
   triage: (id: string) => Promise<void>;
   proposeFix: (p: ProposalInput) => Promise<void>;
+  /** Welcome home visit (created automatically when membership starts). */
+  scheduleVisit: (requestId: string, slotStart: string) => Promise<void>;
+  completeVisit: (requestId: string) => Promise<void>;
   readLabel: (homeId: string, photoUri: string) => Promise<{ fields: LabelFields; photoPath: string | null }>;
   saveAsset: (a: NewAsset) => Promise<void>;
 

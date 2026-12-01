@@ -127,7 +127,7 @@ export function SectionLabel({ children, tone }: { children: React.ReactNode; to
 const statusStyle: Record<RequestStatus, { label: string; bg: string; fg: string }> = {
   new: { label: 'New', bg: color.saffron50, fg: color.saffron800 },
   awaiting_approval: { label: 'Awaiting you', bg: color.saffron50, fg: color.saffron800 },
-  vendor_booked: { label: 'Vendor booked', bg: color.teal50, fg: color.teal900 },
+  vendor_booked: { label: 'Booked', bg: color.teal50, fg: color.teal900 },
   in_progress: { label: 'In progress', bg: color.blue50, fg: color.blue800 },
   completed: { label: 'Completed', bg: color.ink, fg: '#fff' },
 };

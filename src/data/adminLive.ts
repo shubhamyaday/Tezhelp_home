@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { callFn, supabase } from '@/lib/supabase';
 import type { AdminApi, AdminHome, AdminRequest } from './adminTypes';
 import type { Role } from './types';
 
@@ -34,13 +34,14 @@ export const liveAdmin: AdminApi = {
   },
   setRole: (userId, role) => rpc('admin_set_role', { p_user: userId, p_role: role }),
   async setSuspended(userId, suspended, reason) {
-    const { error } = await sb().functions.invoke('admin-users', { body: { action: suspended ? 'suspend' : 'unsuspend', user_id: userId, reason } });
-    if (error) throw new Error(error.message);
+    await callFn('admin-users', { action: suspended ? 'suspend' : 'unsuspend', user_id: userId, reason });
   },
   renameUser: (userId, name) => rpc('admin_update_profile', { p_user: userId, p_full_name: name }),
-  async invite(phone, name, role) {
-    const { error } = await sb().functions.invoke('admin-users', { body: { action: 'invite', phone, full_name: name, role } });
-    if (error) throw new Error(error.message);
+  async invite(phone, name, role, pin) {
+    await callFn('admin-users', { action: 'invite', phone, full_name: name, role, pin });
+  },
+  async resetPin(userId, pin) {
+    await callFn('admin-users', { action: 'reset_pin', user_id: userId, pin });
   },
 
   async societies() {

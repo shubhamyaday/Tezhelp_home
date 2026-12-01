@@ -22,3 +22,6 @@ verify_jwt = false
 
 [functions.scheduler]
 verify_jwt = false
+
+[functions.pin-auth]
+verify_jwt = false

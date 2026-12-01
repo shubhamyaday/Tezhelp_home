@@ -138,7 +138,9 @@ export const demoAdmin: AdminApi = {
     const u = user(id); u.suspended = suspended; audit(suspended ? 'suspend' : 'unsuspend', `user ${u.name}`, { reason: reason ?? '' });
   },
   async renameUser(id, name) { const u = user(id); u.name = name; audit('rename_user', `user ${id}`, { full_name: name }); },
-  async invite(phone, name, role) {
+  async resetPin(id) { const u = user(id); audit('reset_pin', `user ${u.name}`, {}); },
+  async invite(phone, name, role, pin) {
+    if (!/^\d{6}$/.test(pin)) fail('pin_must_be_6_digits');
     const d = phone.replace(/\D/g, ''); const p = d.length === 10 ? `91${d}` : d;
     if (p.length < 11) fail('invalid_phone');
     const existing = users.find((u) => u.phone === p);

@@ -15,8 +15,24 @@ function slotOptions() {
   return [mk(0, 16, 18, 'Today 4–6 pm'), mk(1, 10, 12, 'Tomorrow 10–12'), mk(1, 16, 18, 'Tomorrow 4–6 pm')];
 }
 
+/** Visit times over the next two days (10 am – 6 pm), only future ones. */
+function visitSlots() {
+  const out: { label: string; start: string }[] = [];
+  for (const day of [0, 1, 2]) {
+    for (const h of [10, 12, 14, 16, 18]) {
+      const a = new Date(); a.setDate(a.getDate() + day); a.setHours(h, 0, 0, 0);
+      if (a.getTime() < Date.now() + 30 * 60_000) continue;
+      const d = day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : a.toLocaleDateString('en-IN', { weekday: 'short' });
+      out.push({ label: `${d} ${h > 12 ? h - 12 : h} ${h >= 12 ? 'pm' : 'am'}`, start: a.toISOString() });
+    }
+  }
+  return out.slice(0, 8);
+}
+
 export default function ManagerQueue() {
-  const { requests, homes, vendors, proposeFix, triage, signOut, mode } = useStore();
+  const { requests, homes, vendors, proposeFix, triage, scheduleVisit, completeVisit, signOut, mode } = useStore();
+  const vSlots = useMemo(visitSlots, []);
+  const [vSlot, setVSlot] = useState(0);
   const { width } = useWindowDimensions();
   const wide = width >= 1100;
   const open = useMemo(
@@ -32,7 +48,7 @@ export default function ManagerQueue() {
   const [estimate, setEstimate] = useState('');
   const [slot, setSlot] = useState(0);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState<'triage' | 'send' | null>(null);
+  const [busy, setBusy] = useState<'triage' | 'send' | 'visit' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // reset the form when the selection changes
@@ -57,7 +73,8 @@ export default function ManagerQueue() {
     { v: String(homes.length), l: 'homes', c: color.teal700 },
   ];
 
-  const run = async (kind: 'triage' | 'send', fn: () => Promise<void>) => {
+  const isVisit = sel?.category === 'home_visit' || sel?.category === 'audit';
+  const run = async (kind: 'triage' | 'send' | 'visit', fn: () => Promise<void>) => {
     setBusy(kind);
     setError(null);
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(null); }
@@ -116,7 +133,31 @@ export default function ManagerQueue() {
                 <Button label="Re-run AI" kind="tonal" size="m" loading={busy === 'triage'} onPress={() => run('triage', () => triage(sel.id))} />
               </Row>
 
-              {sel.status === 'new' ? (
+              {isVisit && (sel.status === 'new' || sel.status === 'vendor_booked') ? (
+                <>
+                  <Divider />
+                  <Text variant="label" tone={color.teal700}>{sel.status === 'new' ? 'Schedule the home visit' : 'Home visit'}</Text>
+                  <Text variant="small" tone={sel.slaAtRisk ? color.saffron700 : color.ink2}>
+                    {sel.status === 'new' ? `Membership started · must visit within 24 hours (${sel.slaLabel})` : `Booked: ${sel.slot ?? ''}`}
+                  </Text>
+                  <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+                    {vSlots.map((s, i) => (
+                      <Pressable key={s.start} accessibilityRole="radio" accessibilityState={{ checked: vSlot === i }} onPress={() => setVSlot(i)}
+                        style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 999, justifyContent: 'center', borderWidth: vSlot === i ? 2 : 1, borderColor: vSlot === i ? color.teal700 : color.lineStrong, backgroundColor: vSlot === i ? color.teal50 : '#fff' }}>
+                        <Text variant="meta" style={{ fontFamily: font.bodySemi }}>{s.label}</Text>
+                      </Pressable>
+                    ))}
+                  </Row>
+                  <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <Button label={sel.status === 'new' ? 'Book visit & tell family' : 'Reschedule'} size="m" disabled={!vSlots[vSlot]} loading={busy === 'visit'}
+                      onPress={() => run('visit', () => scheduleVisit(sel.id, vSlots[vSlot].start))} />
+                    {sel.status === 'vendor_booked' ? (
+                      <Button label="Mark visit done" kind="secondary" size="m" loading={busy === 'visit'} onPress={() => run('visit', () => completeVisit(sel.id))} />
+                    ) : null}
+                  </Row>
+                  <Text variant="meta" tone={color.muted}>During the visit, use "Open home profile" to add rooms and photograph appliance labels.</Text>
+                </>
+              ) : sel.status === 'new' ? (
                 <>
                   <Divider />
                   <Text variant="label" tone={color.teal700}>Propose a fix</Text>

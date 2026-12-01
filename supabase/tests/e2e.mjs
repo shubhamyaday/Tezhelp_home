@@ -1,7 +1,8 @@
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'fs';
 const appDir = process.argv[2] ?? '.';
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const run = async (label, sql) => { try { await db.exec(sql); console.log('OK  ', label); } catch (e) { console.log('FAIL', label, '\n    ', e.message); process.exitCode = 1; throw e; } };
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const A='55555555-5555-4555-8555-555555555555', F1='11111111-1111-4111-8111-111111111111', F2='22222222-2222-4222-8222-222222222222', M='33333333-3333-4333-8333-333333333333', V='44444444-4444-4444-8444-444444444444';
@@ -159,4 +160,37 @@ try {
   check('manager can upload label photo', true);
   await as(V);
   await expectErr('vendor cannot upload to house media', () => q(`insert into storage.objects (bucket_id, name) values ('labels', $1)`, [`${h}/x.jpg`]), 'row-level security');
+
+  // ---------- PIN sign-in ----------
+  await su(); await db.exec('set role service_role');
+  await q(`select pin_set($1,'482915')`, [F1]);
+  check('PIN stored hashed', !(await q('select pin_hash from auth_pins where user_id=$1', [F1]))[0].pin_hash.includes('482915'));
+  check('PIN status', (await q(`select pin_status('919800000001') s`))[0].s.has_pin === true);
+  check('right PIN signs in', (await q(`select pin_verify('919800000001','482915') v`))[0].v.ok === true);
+  const w = (await q(`select pin_verify('919800000001','111111') v`))[0].v;
+  check('wrong PIN counts down', w.error === 'wrong_pin' && w.attempts_left === 4, w);
+  for (let i = 0; i < 4; i++) await q(`select pin_verify('919800000001','111111')`);
+  check('5 wrong tries lock the number', (await q(`select pin_verify('919800000001','482915') v`))[0].v.error === 'locked');
+  await expectErr('simple PIN rejected', () => q(`select pin_set($1,'123456')`, [F2]), 'pin_too_simple');
+  await su(); await as(F1);
+  { let n = 0; try { n = (await q('select count(*)::int n from auth_pins'))[0].n; } catch { n = 0; }
+    check('app users cannot read PINs', n === 0, n); }
+  await expectErr('app users cannot check PINs', () => q(`select pin_verify('919800000001','482915')`), 'permission denied');
+
+  // ---------- welcome home visit after membership ----------
+  await su();
+  await q(`insert into subscriptions (home_id, residency_id, plan) select id, (select id from residencies where home_id=homes.id and profile_id=$1 limit 1), 'plus' from homes limit 1`, [F1]);
+  check('no visit before payment', (await q(`select count(*)::int n from requests where category='home_visit'`))[0].n === 0);
+  await q(`update subscriptions set status='active'`);
+  const visit = (await q(`select id, extract(epoch from sla_due_at - created_at)/3600 as hrs from requests where category='home_visit'`));
+  check('visit created due in 24h', visit.length === 1 && Math.round(visit[0].hrs) === 24, visit[0]);
+  await q(`update subscriptions set status='halted'`); await q(`update subscriptions set status='active'`);
+  check('no duplicate visit on renewal', (await q(`select count(*)::int n from requests where category='home_visit'`))[0].n === 1);
+  await as(F1);
+  await expectErr('family cannot schedule the visit', () => q(`select schedule_visit($1, now() + interval '3 hours')`, [visit[0].id]), 'forbidden');
+  await as(M);
+  await q(`select schedule_visit($1, now() + interval '3 hours')`, [visit[0].id]);
+  check('manager schedules visit', (await q('select status from requests where id=$1', [visit[0].id]))[0].status === 'vendor_booked');
+  await q(`select complete_visit($1)`, [visit[0].id]);
+  check('manager completes visit', (await q('select status from requests where id=$1', [visit[0].id]))[0].status === 'completed');
 } catch (e) { console.log('ABORTED', e.message); process.exitCode = 1; }

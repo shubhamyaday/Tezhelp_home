@@ -25,3 +25,36 @@ export const toE164 = (phone: string) => {
   const d = phone.replace(/\D/g, '');
   return d.length === 10 ? `+91${d}` : `+${d}`;
 };
+
+const FRIENDLY: Record<string, string> = {
+  wrong_pin: 'Wrong PIN, try again',
+  locked: 'Too many wrong tries. Try again in 15 minutes, or ask your admin to reset your PIN.',
+  no_account: 'No account for this number yet',
+  no_pin: 'This number has no PIN yet',
+  already_registered: 'This number already has an account. Sign in with your PIN.',
+  account_suspended: 'This account is suspended. Contact TezHelp support.',
+  invalid_phone: 'Enter a valid 10-digit Indian mobile number',
+  pin_must_be_6_digits: 'The PIN must be exactly 6 digits',
+  pin_too_simple: 'That PIN is too easy to guess. Avoid 123456 or repeated digits.',
+  admin_only: 'Only admins can do this',
+};
+export const friendly = (code: string) => FRIENDLY[code] ?? code;
+
+/** Calls an Edge Function and turns error bodies into readable messages. */
+export async function callFn<T = any>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase!.functions.invoke(name, { body });
+  if (error) {
+    let code = error.message;
+    try {
+      const j = await (error as any).context?.json?.();
+      code = j?.error ?? code;
+      if (j?.error === 'wrong_pin' && typeof j.attempts_left === 'number') {
+        throw new Error(`Wrong PIN. ${j.attempts_left} ${j.attempts_left === 1 ? 'try' : 'tries'} left.`);
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('Wrong PIN')) throw e;
+    }
+    throw new Error(friendly(code));
+  }
+  return data as T;
+}

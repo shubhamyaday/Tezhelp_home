@@ -93,6 +93,19 @@ export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode
     chat: s.chat,
     completeness: s.completeness,
 
+    // Demo: any number; PIN 000000 is "wrong". Numbers ending 0000 are new (no account yet).
+    pinStatus: async (phone) => { await wait(200); const isNew = phone.replace(/\D/g, '').endsWith('0000'); return { has_account: !isNew, has_pin: !isNew }; },
+    pinSignIn: async (phone, pin) => {
+      await wait(400);
+      if (pin === '000000') throw new Error('Wrong PIN. 4 tries left.');
+      dispatch({ type: 'enter', role: 'family', homeId: seed.CURRENT_HOME_ID });
+      return 'family';
+    },
+    pinSignUp: async () => {
+      await wait(400);
+      dispatch({ type: 'enter', role: 'family', homeId: null });
+      return 'family';
+    },
     sendOtp: async () => { await wait(); },
     // Demo: numbers ending 0000 behave like a brand-new family with no home yet.
     verifyOtp: async (phone) => {
@@ -122,7 +135,18 @@ export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode
       return id;
     },
 
-    setPlan: async (plan) => dispatch({ type: 'patch', patch: { plan } }),
+    setPlan: async (plan) => {
+      const first = !s.plan && s.homeId && !s.requests.some((r) => r.homeId === s.homeId && r.category === 'home_visit');
+      dispatch({ type: 'patch', patch: { plan } });
+      if (first) {
+        dispatch({ type: 'addRequest', r: {
+          id: `T-${Math.floor(Math.random() * 9000) + 1000}`, homeId: s.homeId!, title: 'Welcome home visit', category: 'home_visit',
+          detail: 'Your home manager visits to walk through the home and set up your home profile.',
+          status: 'new', createdAt: 'Today', aiTriage: 'Home visit', slaLabel: '24h left', timeline: [ev('Membership active · visit due within 24 hours')],
+        } });
+        dispatch({ type: 'chat', msgs: [{ id: mid(), from: 'manager', text: 'Welcome to TezHelp! Your home manager will visit within 24 hours to set up your home profile.', at: now() }] });
+      }
+    },
     addMoney: async (amount) => dispatch({ type: 'patch', patch: { wallet: s.wallet + amount } }),
     approve: async (id) => {
       const r = requestById(id);
@@ -158,6 +182,13 @@ export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode
         timeline: [...x.timeline, ev('Fix proposed to family')],
       }));
       if (r?.homeId === s.homeId) dispatch({ type: 'chat', msgs: [{ id: mid(), from: 'manager', text: p.message, at: now(), proposalFor: p.requestId }] });
+    },
+    scheduleVisit: async (id, slotStart) => {
+      const when = new Date(slotStart).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      upd(id, (x) => ({ ...x, status: 'vendor_booked', slot: when, detail: 'Home visit scheduled', timeline: [...x.timeline, ev(`Visit scheduled for ${when}`)] }));
+    },
+    completeVisit: async (id) => {
+      upd(id, (x) => ({ ...x, status: 'completed', slaLabel: 'Done', detail: 'Home visit done', timeline: [...x.timeline, ev('Visit completed')] }));
     },
     readLabel: async () => {
       await wait(900);

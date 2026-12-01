@@ -13,39 +13,41 @@ const features = [
 ];
 
 export default function SignIn() {
-  const { sendOtp, verifyOtp, mode } = useStore();
+  const { pinStatus, pinSignIn, pinSignUp, mode } = useStore();
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [step, setStep] = useState<'phone' | 'pin' | 'create'>('phone');
   const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
+  const [pin, setPin] = useState('');
+  const [pin2, setPin2] = useState('');
+  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const phoneOk = phone.replace(/\D/g, '').length === 10;
+  const only6 = (v: string) => v.replace(/\D/g, '').slice(0, 6);
 
-  const getOtp = async () => {
+  const run = async (fn: () => Promise<void>, fallback: string) => {
     setError(null);
     setLoading(true);
-    try {
-      await sendOtp(phone);
-      setStep('otp');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the code');
-    } finally {
-      setLoading(false);
-    }
+    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : fallback); } finally { setLoading(false); }
   };
 
-  const verify = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const role = await verifyOtp(phone, otp);
-      router.replace(homeRouteFor(role));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Wrong code, try again');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const next = () => run(async () => {
+    const s = await pinStatus(phone);
+    setPin(''); setPin2('');
+    setStep(s.has_pin ? 'pin' : 'create');
+  }, 'Could not check this number');
+
+  const signIn = () => run(async () => {
+    const role = await pinSignIn(phone, pin);
+    router.replace(homeRouteFor(role));
+  }, 'Wrong PIN, try again');
+
+  const create = () => run(async () => {
+    if (pin !== pin2) throw new Error('The two PINs do not match');
+    const role = await pinSignUp(phone, pin, name.trim());
+    router.replace(homeRouteFor(role));
+  }, 'Could not create your account');
+
+  const back = () => { setPin(''); setPin2(''); setError(null); setStep('phone'); };
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -79,29 +81,51 @@ export default function SignIn() {
             </View>
           </Row>
           {error ? <Text variant="meta" tone={color.saffron700}>{error}</Text> : null}
-          <Button label="Get OTP" disabled={!phoneOk} loading={loading} onPress={getOtp} />
-          <Text variant="meta" tone={color.muted} style={{ textAlign: 'center' }}>{mode === 'demo' ? 'Demo: any number and any 6-digit code' : "We'll also connect you on WhatsApp"}</Text>
+          <Button label="Continue" disabled={!phoneOk} loading={loading} onPress={next} />
+          <Text variant="meta" tone={color.muted} style={{ textAlign: 'center' }}>{mode === 'demo' ? 'Demo: any number; PIN 000000 shows a wrong-PIN error' : 'Sign in with your 6-digit PIN'}</Text>
+        </View>
+      ) : step === 'pin' ? (
+        <View style={{ gap: 10 }}>
+          <Text variant="small" tone={color.ink2}>Enter your 6-digit PIN for +91 {phone}</Text>
+          <PinBox label="PIN" value={pin} onChange={(v) => setPin(only6(v))} />
+          {error ? <Text variant="meta" tone={color.saffron700}>{error}</Text> : null}
+          <Button label="Sign in" disabled={pin.length !== 6} loading={loading} onPress={signIn} />
+          <Text variant="meta" tone={color.muted} style={{ textAlign: 'center' }}>Forgot your PIN? Ask your home manager or TezHelp support to reset it.</Text>
+          <Button label="Change number" kind="secondary" size="m" onPress={back} />
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <Text variant="small" tone={color.ink2}>Enter the 6-digit code sent to +91 {phone}</Text>
-          <TextInput
-            accessibilityLabel="One-time code"
-            value={otp}
-            onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            placeholder="••••••"
-            placeholderTextColor={color.muted}
-            style={st.otp}
-          />
-          <Button label="Verify and continue" disabled={otp.length !== 6} loading={loading} onPress={verify} />
+          <Text variant="bodyStrong">Create your account</Text>
+          <Text variant="small" tone={color.ink2}>New here? Set a 6-digit PIN for +91 {phone}. You'll use it every time you sign in.</Text>
+          <Field label="Your name" placeholder="e.g. Ananya Iyer" value={name} onChangeText={setName} autoComplete="name" />
+          <PinBox label="Choose a PIN" value={pin} onChange={(v) => setPin(only6(v))} />
+          <PinBox label="Repeat the PIN" value={pin2} onChange={(v) => setPin2(only6(v))} />
+          {pin2.length === 6 && pin !== pin2 ? <Text variant="meta" tone={color.saffron700}>The two PINs do not match</Text> : null}
           {error ? <Text variant="meta" tone={color.saffron700}>{error}</Text> : null}
-          <Button label="Change number" kind="secondary" size="m" onPress={() => { setOtp(''); setStep('phone'); }} />
+          <Button label="Create account" disabled={!name.trim() || pin.length !== 6 || pin !== pin2} loading={loading} onPress={create} />
+          <Button label="Change number" kind="secondary" size="m" onPress={back} />
         </View>
       )}
     </Screen>
+  );
+}
+
+function PinBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text variant="meta" tone={color.ink2}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChange}
+        keyboardType="number-pad"
+        secureTextEntry
+        maxLength={6}
+        placeholder="••••••"
+        placeholderTextColor={color.muted}
+        style={st.otp}
+      />
+    </View>
   );
 }
 

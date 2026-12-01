@@ -73,6 +73,8 @@ export interface ServiceRequest {
   title: string;
   detail: string;
   status: RequestStatus;
+  /** 'home_visit' for the welcome visit after membership; 'audit' for a booked audit. */
+  category?: string;
   createdAt: string;
   aiTriage: string;
   slaLabel: string;

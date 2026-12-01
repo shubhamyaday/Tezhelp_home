@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, toE164 } from '@/lib/supabase';
+import { callFn, supabase, toE164 } from '@/lib/supabase';
 import { registerPush } from '@/lib/push';
 import { plans as PLANS } from './mock';
 import type { Store } from './storeTypes';
@@ -124,7 +124,7 @@ async function load(session: Session): Promise<Data> {
   d.requests = (reqs ?? []).map((r: any) => ({
     id: r.id, homeId: r.home_id, title: r.title,
     detail: r.status === 'awaiting_approval' && r.estimate ? `Fix proposed · est. ₹${r.estimate}` : r.detail || (r.ai_triage?.summary ?? ''),
-    status: r.status as RequestStatus, createdAt: fmtDay(r.created_at),
+    status: r.status as RequestStatus, category: r.category ?? undefined, createdAt: fmtDay(r.created_at),
     aiTriage: r.ai_triage ? `${r.ai_triage.category ?? ''} · ${r.ai_triage.likely_cause ?? ''}` : 'Awaiting triage',
     slaLabel: r.status === 'completed' ? 'Done' : slaLabel(r.sla_due_at),
     slaAtRisk: r.status !== 'completed' && new Date(r.sla_due_at).getTime() - Date.now() < 3600_000,
@@ -189,6 +189,14 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
   const requestById = useCallback((id: string) => d.requests.find((r) => r.id === id), [d.requests]);
   const after = async <T,>(p: Promise<T>) => { const v = await p; await refresh(); return v; };
 
+  const finishPin = useCallback(async (tokenHash: string): Promise<Role> => {
+    const { data, error } = await sb().auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+    if (error || !data.session) throw new Error(error?.message ?? 'Could not sign in');
+    const loaded = await load(data.session);
+    setD(loaded);
+    return loaded.role ?? 'family';
+  }, []);
+
   const value = useMemo<Store>(() => ({
     mode: 'live',
     ready,
@@ -199,6 +207,15 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     homes: d.homes, appliances: d.appliances, staff: d.staff, upcoming: d.upcoming, vendors: d.vendors,
     plans: PLANS, plan: d.plan, wallet: d.wallet, requests: d.requests, chat: d.chat, completeness: d.completeness,
 
+    pinStatus: (phone) => callFn('pin-auth', { action: 'status', phone }),
+    pinSignIn: async (phone, pin) => {
+      const t = await callFn<{ email: string; token_hash: string }>('pin-auth', { action: 'sign_in', phone, pin });
+      return finishPin(t.token_hash);
+    },
+    pinSignUp: async (phone, pin, fullName) => {
+      const t = await callFn<{ email: string; token_hash: string }>('pin-auth', { action: 'sign_up', phone, pin, full_name: fullName });
+      return finishPin(t.token_hash);
+    },
     sendOtp: async (phone) => {
       const { error } = await sb().auth.signInWithOtp({ phone: toE164(phone) });
       if (error) throw new Error(error.message);
@@ -252,6 +269,8 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     proposeFix: (p) => after(rpc('propose_fix', {
       p_request: p.requestId, p_vendor: p.vendorId, p_slot_start: p.slotStart, p_slot_end: p.slotEnd, p_estimate: p.estimate, p_message: p.message,
     })),
+    scheduleVisit: (requestId, slotStart) => after(rpc('schedule_visit', { p_request: requestId, p_slot_start: slotStart })),
+    completeVisit: (requestId) => after(rpc('complete_visit', { p_request: requestId })),
     readLabel: async (homeId, uri) => {
       const path = await upload('labels', `${homeId}/${Date.now()}.jpg`, uri);
       const r = await invoke<{ label: any }>('read-label', { home_id: homeId, storage_path: path });
@@ -291,7 +310,7 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
 
     requestById,
     refresh,
-  }), [d, ready, session, requestById, refresh]);
+  }), [d, ready, session, requestById, refresh, finishPin]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

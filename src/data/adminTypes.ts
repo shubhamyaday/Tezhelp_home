@@ -149,7 +149,8 @@ export interface AdminApi {
   setRole(userId: string, role: Role): Promise<void>;
   setSuspended(userId: string, suspended: boolean, reason?: string): Promise<void>;
   renameUser(userId: string, name: string): Promise<void>;
-  invite(phone: string, name: string, role: Role): Promise<void>;
+  invite(phone: string, name: string, role: Role, pin: string): Promise<void>;
+  resetPin(userId: string, pin: string): Promise<void>;
 
   societies(): Promise<AdminSociety[]>;
   saveSociety(s: { id?: string; name: string; locality: string; city: string; pinCode: string; managerId: string | null }): Promise<void>;

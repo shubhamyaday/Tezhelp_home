@@ -8,17 +8,13 @@ insert into societies (id, name, locality, city) values
   ('00000000-0000-4000-8000-000000000001', 'DLF Park Place', 'Sector 54, Golf Course Road', 'Gurugram')
 on conflict do nothing;
 
--- well-known Gurugram societies so families can find theirs; add more from Admin › Homes
-insert into societies (name, locality, city) values
-  ('DLF The Crest', 'Sector 54, Golf Course Road', 'Gurugram'),
-  ('DLF The Dahlias', 'Sector 54, Golf Course Road', 'Gurugram'),
-  ('La Lagune', 'Sector 54, Golf Course Road', 'Gurugram'),
-  ('DLF The Magnolias', 'Sector 42, Golf Course Road', 'Gurugram'),
-  ('DLF The Camellias', 'Sector 42, Golf Course Road', 'Gurugram'),
-  ('M3M Golf Estate', 'Sector 65, Golf Course Extension Road', 'Gurugram'),
-  ('Ireo Victory Valley', 'Sector 67, Golf Course Extension Road', 'Gurugram'),
-  ('Nirvana Country', 'Sector 50', 'Gurugram')
-on conflict do nothing;
+-- a few well-known societies missing from the import list (skipped if already present)
+insert into societies (name, locality, city)
+select v.name, v.locality, 'Gurugram' from (values
+  ('Nirvana Country', 'Sector 50'),
+  ('La Lagune', 'Sector 54, Golf Course Road'),
+  ('DLF The Camellias', 'Sector 42, Golf Course Road')) v(name, locality)
+where not exists (select 1 from societies s where lower(s.name) = lower(v.name));
 
 insert into vendors (name, person_name, phone, trades, rating, kyc_verified_at) values
   ('CoolCare Services', 'Ravi', '910000000001', '{ac,fridge,washing_machine,geyser}', 4.8, now()),

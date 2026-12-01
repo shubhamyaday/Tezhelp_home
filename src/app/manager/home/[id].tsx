@@ -4,6 +4,7 @@ import { ManagerShell } from '@/components/ManagerShell';
 import { Text, Card, SectionLabel, Row, Divider, StatusPill, Button, inr } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { color, font } from '@/theme/tokens';
+import { HomeChatPanel } from '@/components/HomeChatPanel';
 
 export default function ManagerHome() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,6 +45,8 @@ export default function ManagerHome() {
         </View>
         <Button label="Start / continue audit" size="m" onPress={() => router.push({ pathname: '/manager/audit/[id]', params: { id: home.id } })} />
       </Card>
+
+      <HomeChatPanel homeId={home.id} familyName={home.owners} />
 
       <Card style={{ paddingHorizontal: 0 }}>
         <View style={{ paddingHorizontal: 14 }}><SectionLabel>Appliances ({apps.length} shown)</SectionLabel></View>

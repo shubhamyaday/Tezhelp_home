@@ -28,7 +28,7 @@ export default function FamilyTabs() {
     >
       <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: icon('home') }} />
       <Tabs.Screen name="requests" options={{ title: 'Requests', tabBarIcon: icon('list') }} />
-      <Tabs.Screen name="chat" options={{ title: 'Message Priya', tabBarIcon: icon('message-square') }} />
+      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: icon('message-square') }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('user') }} />
     </Tabs>
   );

@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
-import { callFn, supabase, toE164 } from '@/lib/supabase';
+import { callFn, friendly, supabase, toE164 } from '@/lib/supabase';
 import { registerPush } from '@/lib/push';
 import { plans as PLANS } from './mock';
 import type { Store } from './storeTypes';
 import type {
-  Appliance, ChatMessage, Home, JobStep, PlanId, RequestStatus, Role, ServiceRequest, Staff, Upcoming, Vendor,
+  Appliance, ChatMessage, Contact, Home, OutgoingMedia, JobStep, PlanId, RequestStatus, Role, ServiceRequest, Staff, Upcoming, Vendor,
 } from './types';
 
 /** Supabase-backed store. Reads go through RLS; writes go through RPCs and Edge Functions. */
@@ -30,9 +30,9 @@ async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Prom
   return data as T;
 }
 const invoke = <T = unknown>(fn: string, body: Record<string, unknown>): Promise<T> => callFn<T>(fn, body);
-async function upload(bucket: string, path: string, uri: string) {
+async function upload(bucket: string, path: string, uri: string, contentType?: string) {
   const blob = await (await fetch(uri)).blob();
-  const { error } = await sb().storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+  const { error } = await sb().storage.from(bucket).upload(path, blob, { contentType: contentType || blob.type || 'image/jpeg', upsert: true });
   if (error) throw new Error(error.message);
   return path;
 }
@@ -52,11 +52,39 @@ interface Data {
   chat: ChatMessage[];
   completeness: Record<string, number>;
   offers: Record<string, string>; // request id -> open offer id (vendor)
+  contact: Contact | null;
 }
+
+/** One home's chat, with short-lived links for photos and voice notes. */
+async function loadChat(homeId: string, requests: ServiceRequest[]): Promise<ChatMessage[]> {
+  const { data: msgs } = await sb().from('messages')
+    .select('id, from_role, body, created_at, proposal_request_id, media_path, media_kind, media_seconds')
+    .eq('home_id', homeId).order('created_at', { ascending: false }).limit(200);
+  const rows = (msgs ?? []).reverse();
+  const paths = rows.filter((m: any) => m.media_path).map((m: any) => m.media_path as string);
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await sb().storage.from('chat').createSignedUrls(paths, 6 * 3600);
+    for (const u of data ?? []) if (u.path && u.signedUrl) urls.set(u.path, u.signedUrl);
+  }
+  const byId = new Map(requests.map((r) => [r.id, r]));
+  return rows.map((m: any) => {
+    const done = m.proposal_request_id && m.body.startsWith('Done') && byId.get(m.proposal_request_id)?.status === 'completed';
+    return {
+      id: String(m.id), from: m.from_role === 'family' ? 'family' : 'manager', text: m.body, at: fmtTime(m.created_at),
+      proposalFor: !done && m.proposal_request_id ? m.proposal_request_id : undefined, doneFor: done ? m.proposal_request_id : undefined,
+      media: m.media_kind ? { kind: m.media_kind, url: urls.get(m.media_path), seconds: m.media_seconds ?? undefined } : undefined,
+    } as ChatMessage;
+  });
+}
+
+const mediaPath = (homeId: string, kind: 'image' | 'audio') =>
+  `${homeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${kind === 'audio' ? 'm4a' : 'jpg'}`;
+const nowLabel = () => new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 
 const empty: Data = {
   role: null, homeId: null, vendorId: null, homes: [], appliances: [], staff: [], upcoming: [], vendors: [],
-  plan: null, wallet: 0, requests: [], chat: [], completeness: {}, offers: {},
+  plan: null, wallet: 0, requests: [], chat: [], completeness: {}, offers: {}, contact: null,
 };
 
 async function load(session: Session): Promise<Data> {
@@ -132,15 +160,12 @@ async function load(session: Session): Promise<Data> {
   d.offers = Object.fromEntries((offers ?? []).map((o: any) => [o.request_id, o.id]));
 
   if (d.homeId) {
-    const { data: msgs } = await sb().from('messages').select('id, from_role, body, created_at, proposal_request_id').eq('home_id', d.homeId).order('created_at').limit(200);
-    const byId = new Map(d.requests.map((r) => [r.id, r]));
-    d.chat = (msgs ?? []).map((m: any) => {
-      const done = m.proposal_request_id && m.body.startsWith('Done') && byId.get(m.proposal_request_id)?.status === 'completed';
-      return {
-        id: String(m.id), from: m.from_role === 'family' ? 'family' : 'manager', text: m.body, at: fmtTime(m.created_at),
-        proposalFor: !done && m.proposal_request_id ? m.proposal_request_id : undefined, doneFor: done ? m.proposal_request_id : undefined,
-      } as ChatMessage;
-    });
+    const [chat, contact] = await Promise.all([
+      loadChat(d.homeId, d.requests),
+      sb().rpc('home_contact', { p_home: d.homeId }).then((r) => (r.data as Contact | null) ?? null),
+    ]);
+    d.chat = chat;
+    d.contact = contact;
   }
   return d;
 }
@@ -156,6 +181,51 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     if (!data.session) { setD(empty); return; }
     setD(await load(data.session));
   }, []);
+
+  // light reload: only the chat, so sending feels instant
+  const homeIdRef = useRef<string | null>(null);
+  homeIdRef.current = d.homeId;
+  const reloadChat = useCallback(async () => {
+    const h = homeIdRef.current;
+    if (!h) return;
+    const chat = await loadChat(h, []);
+    setD((prev) => (prev.homeId === h ? { ...prev, chat: chat.map((m) => {
+      const done = m.proposalFor && prev.requests.find((r) => r.id === m.proposalFor)?.status === 'completed' && m.text.startsWith('Done');
+      return done ? { ...m, proposalFor: undefined, doneFor: m.proposalFor } : m;
+    }) } : prev));
+  }, []);
+  const [chatTick, setChatTick] = useState(0);
+  const chatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pushLocal = (m: ChatMessage) => setD((prev) => ({ ...prev, chat: [...prev.chat, m] }));
+  const markLocal = (id: string, patch: Partial<ChatMessage>) =>
+    setD((prev) => ({ ...prev, chat: prev.chat.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
+
+  const postChat = useCallback(async (homeId: string, text: string, media?: OutgoingMedia) => {
+    let path: string | null = null;
+    if (media) path = await upload('chat', mediaPath(homeId, media.kind), media.uri, media.kind === 'audio' ? 'audio/mp4' : 'image/jpeg');
+    const { data, error } = await sb().rpc('send_chat', {
+      p_home: homeId, p_body: text, p_media: path, p_kind: media?.kind ?? null, p_seconds: media?.seconds ?? null,
+    });
+    if (error) throw new Error(friendly(error.message));
+    return data as { id: number; request_id: string | null };
+  }, []);
+
+  const sendOptimistic = useCallback(async (text: string, media?: OutgoingMedia) => {
+    const h = homeIdRef.current;
+    if (!h) return;
+    const tmp = `tmp-${Date.now()}`;
+    pushLocal({ id: tmp, from: 'family', text, at: nowLabel(), pending: true,
+      media: media ? { kind: media.kind, url: media.uri, seconds: media.seconds } : undefined });
+    try {
+      const r = await postChat(h, text, media);
+      markLocal(tmp, { pending: false });
+      if (r.request_id) refresh().catch(() => {}); else reloadChat().catch(() => {});
+    } catch (e) {
+      markLocal(tmp, { pending: false, failed: true });
+      throw e;
+    }
+  }, [postChat, reloadChat, refresh]);
 
   useEffect(() => {
     sb().auth.getSession().then(async ({ data }) => {
@@ -173,6 +243,11 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     const ch = sb().channel('tezhelp-live');
     for (const table of ['requests', 'messages', 'job_offers', 'maintenance_tasks']) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+        if (table === 'messages') {
+          if (chatTimer.current) clearTimeout(chatTimer.current);
+          chatTimer.current = setTimeout(() => { reloadChat().catch(() => {}); setChatTick((t) => t + 1); }, 150);
+          return;
+        }
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => { refresh().catch(() => {}); }, 400);
       });
@@ -180,7 +255,7 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     ch.subscribe();
     if (Platform.OS !== 'web') registerPush(session.user.id).catch(() => {});
     return () => { sb().removeChannel(ch); };
-  }, [session, refresh]);
+  }, [session, refresh, reloadChat]);
 
   const requestById = useCallback((id: string) => d.requests.find((r) => r.id === id), [d.requests]);
   const after = async <T,>(p: Promise<T>) => { const v = await p; await refresh(); return v; };
@@ -256,12 +331,12 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     },
     approve: (id) => after(rpc('approve_request', { p_request: id })),
     rate: (id, rating) => after(rpc('rate_request', { p_request: id, p_rating: rating })),
-    sendMessage: (text) => after((async () => {
-      if (!d.homeId) return;
-      await rpc('send_message', { p_home: d.homeId, p_body: text });
-      const open = d.requests.some((r) => r.homeId === d.homeId && r.status === 'new');
-      if (!open) await rpc('create_request', { p_home: d.homeId, p_title: text, p_detail: text });
-    })()),
+    sendMessage: (text) => sendOptimistic(text),
+    sendMedia: (m) => sendOptimistic('', m),
+    contact: d.contact,
+    chatTick,
+    homeChat: async (homeId) => loadChat(homeId, d.requests),
+    sendToHome: async (homeId, text, media) => { await postChat(homeId, text, media); setChatTick((t) => t + 1); },
 
     triage: (id) => after(invoke('ai-triage', { request_id: id })),
     proposeFix: (p) => after(rpc('propose_fix', {
@@ -308,7 +383,7 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
 
     requestById,
     refresh,
-  }), [d, ready, session, requestById, refresh, finishPin]);
+  }), [d, ready, session, requestById, refresh, finishPin, sendOptimistic, postChat, chatTick]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

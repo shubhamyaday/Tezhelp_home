@@ -7,7 +7,7 @@ import { useStore } from '@/data/store';
 import { color, font } from '@/theme/tokens';
 
 const features = [
-  { t: 'A named home manager', d: 'Message Priya for anything: repairs, bills, staff' },
+  { t: 'A named home manager', d: 'Message your manager for anything: repairs, bills, staff' },
   { t: 'Vetted vendors, proof of work', d: 'Before/after photos and an itemised bill' },
   { t: 'Nothing gets forgotten', d: 'Services, renewals and dues tracked for you' },
 ];

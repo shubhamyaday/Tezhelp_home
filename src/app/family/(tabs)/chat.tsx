@@ -1,23 +1,27 @@
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Text, Button, Row, inr } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { ChatMessage } from '@/data/types';
 import { color, font } from '@/theme/tokens';
+import { Bubble, Composer } from '@/components/chat';
 
 export default function Chat() {
-  const { chat, sendMessage, requestById, approve, vendors } = useStore();
-  const [draft, setDraft] = useState('');
+  const { chat, sendMessage, sendMedia, requestById, approve, vendors, contact } = useStore();
+  const [prefill, setPrefill] = useState<string | undefined>();
+  const [callNote, setCallNote] = useState<string | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
+  const name = contact?.name ?? 'Your home manager';
+  const first = name.split(' ')[0];
+  const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
-    sendMessage(text);
-    setDraft('');
+  const call = async () => {
+    if (!contact?.phone) { setCallNote('Calling will be available once your home manager is assigned. Message us here meanwhile.'); return; }
+    const url = `tel:+${contact.phone.replace(/\D/g, '')}`;
+    try { await Linking.openURL(url); } catch { setCallNote(`Call ${first} on +${contact.phone}`); }
   };
 
   const Proposal = ({ m }: { m: ChatMessage }) => {
@@ -39,7 +43,7 @@ export default function Chat() {
           {pending ? (
             <>
               <Button label="Approve" size="m" style={{ flex: 1 }} onPress={() => approve(r.id)} />
-              <Button label="Change slot" kind="secondary" size="m" style={{ flex: 1 }} onPress={() => setDraft('Can we do a different slot?')} />
+              <Button label="Change slot" kind="secondary" size="m" style={{ flex: 1 }} onPress={() => setPrefill('Can we do a different slot?')} />
             </>
           ) : (
             <Text variant="smallStrong" tone={color.teal700}>Approved ✓</Text>
@@ -70,15 +74,20 @@ export default function Chat() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: color.canvas }}>
       <Row style={st.header}>
-        <View style={st.avatar}><Text style={{ fontFamily: font.display }} tone={color.teal700}>PS</Text></View>
+        <View style={st.avatar}><Text style={{ fontFamily: font.display }} tone={color.teal700}>{initials}</Text></View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong">Priya · TezHelp</Text>
+          <Text variant="bodyStrong">{first} · TezHelp</Text>
           <Text variant="meta" tone={color.muted}>Your home manager · replies 8 am–9 pm</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Call Priya" style={st.round}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Call ${first}`} onPress={call} style={st.round}>
           <Feather name="phone" size={18} color={color.ink} />
         </Pressable>
       </Row>
+      {callNote ? (
+        <Pressable accessibilityRole="button" onPress={() => setCallNote(null)} style={{ backgroundColor: color.teal50, padding: 10, paddingHorizontal: 14 }}>
+          <Text variant="small" tone={color.teal900}>{callNote}</Text>
+        </Pressable>
+      ) : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           ref={scroller}
@@ -90,30 +99,13 @@ export default function Chat() {
               <Done key={m.id} m={m} />
             ) : (
               <View key={m.id} style={{ gap: 10, alignItems: m.from === 'family' ? 'flex-end' : 'flex-start' }}>
-                <View style={m.from === 'family' ? st.me : st.them}>
-                  <Text variant="small" tone={m.from === 'family' ? '#fff' : color.ink} style={{ fontSize: 14, lineHeight: 20 }}>{m.text}</Text>
-                  <Text variant="meta" tone={m.from === 'family' ? '#CFE7DF' : color.muted} style={{ fontSize: 11, marginTop: 4 }}>{m.at}</Text>
-                </View>
+                <Bubble m={m} mine={m.from === 'family'} onRetry={m.failed && !m.media ? () => sendMessage(m.text).catch(() => {}) : undefined} />
                 {m.proposalFor ? <Proposal m={m} /> : null}
               </View>
             ),
           )}
         </ScrollView>
-        <Row style={st.composer}>
-          <TextInput
-            accessibilityLabel="Message Priya"
-            placeholder="Message, photo or voice note"
-            placeholderTextColor={color.muted}
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={send}
-            returnKeyType="send"
-            style={st.input}
-          />
-          <Pressable accessibilityRole="button" accessibilityLabel={draft.trim() ? 'Send message' : 'Record voice note'} onPress={send} style={[st.round, { backgroundColor: color.teal700, borderWidth: 0 }]}>
-            <Feather name={draft.trim() ? 'send' : 'mic'} size={18} color="#fff" />
-          </Pressable>
-        </Row>
+        <Composer placeholder={`Message ${first}`} prefill={prefill} onText={sendMessage} onMedia={sendMedia} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -123,10 +115,6 @@ const st = StyleSheet.create({
   header: { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: color.line, padding: 14 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.teal50, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: color.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  me: { maxWidth: '78%', backgroundColor: color.teal700, borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 12, paddingVertical: 10 },
-  them: { maxWidth: '84%', backgroundColor: '#fff', borderWidth: 1, borderColor: color.line, borderRadius: 16, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 10 },
   card: { alignSelf: 'flex-start', width: '86%', backgroundColor: '#fff', borderWidth: 1, borderColor: color.line, borderRadius: 16, padding: 12 },
   photo: { flex: 1, height: 56, borderRadius: 8, backgroundColor: color.photo, justifyContent: 'flex-end', padding: 6 },
-  composer: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: color.line, padding: 10, gap: 8 },
-  input: { flex: 1, height: 44, borderRadius: 22, borderWidth: 1, borderColor: color.lineStrong, paddingHorizontal: 16, backgroundColor: color.canvas, fontFamily: font.body, fontSize: 14, color: color.ink },
 });

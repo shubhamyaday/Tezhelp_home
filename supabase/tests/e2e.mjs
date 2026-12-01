@@ -193,4 +193,21 @@ try {
   check('manager schedules visit', (await q('select status from requests where id=$1', [visit[0].id]))[0].status === 'vendor_booked');
   await q(`select complete_visit($1)`, [visit[0].id]);
   check('manager completes visit', (await q('select status from requests where id=$1', [visit[0].id]))[0].status === 'completed');
+
+  // ---------- chat (F2 is the current resident) ----------
+  await as(F2);
+  const hh = (await q('select id from homes limit 1'))[0].id;
+  const c1 = (await q(`select send_chat($1, 'Kitchen tap is dripping') r`, [hh]))[0].r;
+  check('chat message stored; joins the open request', !!c1.id && (c1.request_id || (await q(`select count(*)::int n from requests where home_id=$1 and status='new'`, [hh]))[0].n > 0), c1);
+  const c2 = (await q(`select send_chat($1, '', $2, 'audio', 7) r`, [hh, `${hh}/v1.m4a`]))[0].r;
+  check('voice note sent, no duplicate request', !!c2.id && !c2.request_id, c2);
+  await expectErr('media must be in the home folder', () => q(`select send_chat($1, '', 'other/x.jpg', 'image')`, [hh]), 'bad_media');
+  await expectErr('empty message rejected', () => q(`select send_chat($1, '  ')`, [hh]), 'empty_message');
+  check('family sees manager contact', (await q('select home_contact($1) c', [hh]))[0].c?.phone === '919800000003', (await q('select home_contact($1) c', [hh]))[0].c);
+  await q(`insert into storage.objects (bucket_id, name) values ('chat', $1)`, [`${hh}/p1.jpg`]);
+  check('family can upload chat photo to own home', true);
+  await as(V);
+  await expectErr('vendor cannot upload to a home chat', () => q(`insert into storage.objects (bucket_id, name) values ('chat', $1)`, [`${hh}/x.jpg`]), 'row-level security');
+  check('vendor cannot read home chat files', (await q(`select count(*)::int n from storage.objects where bucket_id='chat'`))[0].n === 0);
+  check('vendor cannot see home contact', (await q('select home_contact($1) c', [hh]))[0].c === null);
 } catch (e) { console.log('ABORTED', e.message); process.exitCode = 1; }

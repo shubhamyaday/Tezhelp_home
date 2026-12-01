@@ -39,7 +39,7 @@ export default function Requests() {
       </View>
 
       {list.length === 0 ? (
-        <Card><Text tone={color.muted}>Nothing here yet. Message Priya to start a request.</Text></Card>
+        <Card><Text tone={color.muted}>Nothing here yet. Message your home manager in Chat to start a request.</Text></Card>
       ) : (
         list.map((r) => (
           <Link key={r.id} href={{ pathname: '/family/request/[id]', params: { id: r.id } }} asChild>

@@ -1,6 +1,6 @@
 import type {
   Appliance, ChatMessage, Home, HouseholdItem, LabelFields, NewAsset, NewHomeInput, Plan, PlanId,
-  ProposalInput, Role, ServiceRequest, Society, Staff, Upcoming, Vendor,
+  ProposalInput, Role, ServiceRequest, Contact, OutgoingMedia, Society, Staff, Upcoming, Vendor,
 } from './types';
 
 /** Everything screens can read or do. Implemented by the demo store and the Supabase store. */
@@ -45,6 +45,14 @@ export interface Store {
   approve: (id: string) => Promise<void>;
   rate: (id: string, rating: number) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
+  /** Family: send a photo or voice note to the home's chat. */
+  sendMedia: (m: OutgoingMedia) => Promise<void>;
+  /** The family's home manager (or support) for the call button. */
+  contact: Contact | null;
+  /** Manager: read and reply to one home's chat. `chatTick` changes when any message arrives. */
+  homeChat: (homeId: string) => Promise<ChatMessage[]>;
+  sendToHome: (homeId: string, text: string, media?: OutgoingMedia) => Promise<void>;
+  chatTick: number;
 
   triage: (id: string) => Promise<void>;
   proposeFix: (p: ProposalInput) => Promise<void>;

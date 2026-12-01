@@ -96,7 +96,15 @@ export interface ChatMessage {
   /** Optional structured card attached to a manager message. */
   proposalFor?: string;
   doneFor?: string;
+  /** Photo or voice note. `url` is a short-lived signed link (or a local file while sending). */
+  media?: { kind: 'image' | 'audio'; url?: string; seconds?: number };
+  /** Shown before the server confirms; `failed` if it could not be sent. */
+  pending?: boolean;
+  failed?: boolean;
 }
+
+export interface Contact { name: string; phone: string | null }
+export interface OutgoingMedia { kind: 'image' | 'audio'; uri: string; seconds?: number }
 
 export type PlanId = 'essential' | 'plus' | 'family_office';
 

@@ -170,6 +170,19 @@ export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode
       ] });
     },
 
+    sendMedia: async (m) => {
+      dispatch({ type: 'chat', msgs: [{ id: mid(), from: 'family', text: '', at: now(), media: { kind: m.kind, url: m.uri, seconds: m.seconds } }] });
+      await wait(500);
+      dispatch({ type: 'chat', msgs: [{ id: mid(), from: 'manager', text: m.kind === 'audio' ? 'Got your voice note, listening now.' : 'Thanks for the photo, checking it now.', at: now() }] });
+    },
+    contact: { name: 'Priya Sharma', phone: '919800000003' },
+    chatTick: s.chat.length,
+    homeChat: async (homeId) => (homeId === seed.CURRENT_HOME_ID ? s.chat : []),
+    sendToHome: async (homeId, text, media) => {
+      if (homeId !== seed.CURRENT_HOME_ID) return;
+      dispatch({ type: 'chat', msgs: [{ id: mid(), from: 'manager', text, at: now(), media: media ? { kind: media.kind, url: media.uri, seconds: media.seconds } : undefined }] });
+    },
+
     triage: async (id) => {
       await wait(600);
       upd(id, (x) => ({ ...x, aiTriage: x.aiTriage === 'Awaiting triage' ? 'General repair · check on visit' : x.aiTriage, timeline: [...x.timeline, ev('AI triage done')] }));

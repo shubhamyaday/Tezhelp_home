@@ -4,16 +4,15 @@
 --   update societies set manager_id = (select id from profiles where phone = '91XXXXXXXXXX');
 --   update vendors set profile_id = (select id from profiles where phone = '91YYYYYYYYYY') where name = 'CoolCare Services';
 
-insert into societies (id, name, locality, city) values
-  ('00000000-0000-4000-8000-000000000001', 'DLF Park Place', 'Sector 54, Golf Course Road', 'Gurugram')
-on conflict do nothing;
+insert into societies (id, name, locality, city, in_service, service_area) values
+  ('00000000-0000-4000-8000-000000000001', 'DLF Park Place', 'Sector 54, Golf Course Road', 'Gurugram', true, 'Golf Course Road')
+on conflict (id) do update set in_service = true, service_area = 'Golf Course Road';
 
 -- a few well-known societies missing from the import list (skipped if already present)
 insert into societies (name, locality, city)
 select v.name, v.locality, 'Gurugram' from (values
   ('Nirvana Country', 'Sector 50'),
-  ('La Lagune', 'Sector 54, Golf Course Road'),
-  ('DLF The Camellias', 'Sector 42, Golf Course Road')) v(name, locality)
+  ('DLF The Dahlias', 'Sector 54, Golf Course Road')) v(name, locality)
 where not exists (select 1 from societies s where lower(s.name) = lower(v.name));
 
 insert into vendors (name, person_name, phone, trades, rating, kyc_verified_at) values

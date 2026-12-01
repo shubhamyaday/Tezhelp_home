@@ -15,9 +15,12 @@ export const CURRENT_HOME_ID = 'h-a1204';
 export const CURRENT_VENDOR_ID = 'v-coolcare';
 
 export const plans: Plan[] = [
-  { id: 'essential', name: 'Essential', description: 'Home profile, reminders, 8 requests/mo', pricePerMonth: 2999 },
-  { id: 'plus', name: 'Plus', description: 'Unlimited requests, staff + backup help', pricePerMonth: 5999 },
-  { id: 'family_office', name: 'Family Office', description: 'Monthly visit, parents care, NRI property', pricePerMonth: 9999 },
+  { id: 'essential', name: 'Essential', description: 'Your home, remembered and on autopilot', pricePerMonth: 2999, autoApproveUpto: 1500,
+    benefits: ['AI home manager on chat, 24×7', '3D home profile with every appliance', 'Automatic service & renewal reminders', 'Vetted vendors with proof of work', 'Up to 8 requests a month'] },
+  { id: 'plus', name: 'Plus', description: 'Everything handled, nothing to chase', pricePerMonth: 5999, highlight: true, autoApproveUpto: 3000,
+    benefits: ['Everything in Essential', 'Unlimited requests', 'Preventive maintenance booked for you', 'Home staff & backup help', 'Priority 2-hour response'] },
+  { id: 'family_office', name: 'Family Office', description: 'For homes that must never skip a beat', pricePerMonth: 9999, autoApproveUpto: 5000,
+    benefits: ['Everything in Plus', 'Monthly home health visit', 'Parents care & NRI property support', 'Dedicated manager escalation line', 'Annual home report'] },
 ];
 
 export const homes: Home[] = [

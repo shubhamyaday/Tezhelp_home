@@ -38,6 +38,7 @@ export interface Store {
   signOut: () => Promise<void>;
 
   searchSocieties: (q: string) => Promise<Society[]>;
+  joinWaitlist: (societyId: string) => Promise<void>;
   createHome: (input: NewHomeInput) => Promise<string>;
 
   setPlan: (plan: PlanId) => Promise<void>;

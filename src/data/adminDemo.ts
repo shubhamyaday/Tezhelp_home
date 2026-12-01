@@ -1,5 +1,5 @@
 import * as seed from './mock';
-import type { AdminApi, AdminRequest, AdminSociety, AdminUser, AdminVendor, AuditEntry, LedgerEntry, Payout, ServiceInterval, Setting, Subscription } from './adminTypes';
+import type { AdminPlan, ServiceSociety, AdminApi, AdminRequest, AdminSociety, AdminUser, AdminVendor, AuditEntry, LedgerEntry, Payout, ServiceInterval, Setting, Subscription } from './adminTypes';
 import type { PlanId, Role } from './types';
 
 /** In-memory admin backend for demo mode. Same rules as the database: checks, then an audit entry. */
@@ -96,7 +96,21 @@ const prices: Record<PlanId, number> = { essential: 2999, plus: 5999, family_off
 const managerName = (id: string | null) => users.find((u) => u.id === id)?.name ?? 'Unassigned';
 const user = (id: string) => users.find((u) => u.id === id) ?? fail('not_found');
 
+const demoPlans: AdminPlan[] = seed.plans.map((p) => ({ id: p.id, name: p.name, tagline: p.description, price: p.pricePerMonth,
+  benefits: p.benefits ?? [], autoApproveUpto: p.autoApproveUpto ?? 2000, highlight: !!p.highlight, active: true, members: p.id === 'plus' ? 2 : 1 }));
+const demoAreas: ServiceSociety[] = [
+  { id: 'soc-lakeside', name: 'DLF Park Place', locality: 'Sector 54', inService: true, homes: 4, waitlist: 0 },
+  { id: 'soc-crest', name: 'DLF The Crest', locality: 'Sector 54', inService: true, homes: 0, waitlist: 0 },
+  { id: 'soc-magnolias', name: 'DLF The Magnolias', locality: 'Sector 42', inService: true, homes: 0, waitlist: 0 },
+  { id: 'soc-m3m', name: 'M3M Golf Estate', locality: 'Sector 65', inService: false, homes: 0, waitlist: 6 },
+  { id: 'soc-nirvana', name: 'Nirvana Country', locality: 'Sector 50', inService: false, homes: 0, waitlist: 3 },
+];
+
 export const demoAdmin: AdminApi = {
+  async plans() { await wait(); return demoPlans.map((p) => ({ ...p })); },
+  async savePlan(p) { const x = demoPlans.find((d) => d.id === p.id); if (!x) fail('not_found'); Object.assign(x!, p); audit('save_plan', `plan ${p.name}`, { price: p.price }); },
+  async serviceAreas(q) { await wait(); const t = (q ?? '').toLowerCase(); return demoAreas.filter((a) => (t ? `${a.name} ${a.locality}`.toLowerCase().includes(t) : a.inService)); },
+  async setServiceArea(id, on) { const a = demoAreas.find((d) => d.id === id); if (a) { a.inService = on; audit(on ? 'open_society' : 'close_society', `society ${a.name}`, {}); } },
   async overview() {
     await wait();
     const open = requests.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');

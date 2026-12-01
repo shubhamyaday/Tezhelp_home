@@ -113,6 +113,10 @@ export interface Plan {
   name: string;
   description: string;
   pricePerMonth: number;
+  benefits?: string[];
+  highlight?: boolean;
+  /** AI may book jobs up to this amount without asking the family. */
+  autoApproveUpto?: number;
 }
 
 export type Role = 'family' | 'manager' | 'vendor' | 'admin';
@@ -130,6 +134,9 @@ export interface Society {
   locality: string;
   city: string;
   homesOnTezHelp?: number;
+  /** We serve this society now (launch area); others can join the waitlist. */
+  inService?: boolean;
+  serviceArea?: string | null;
 }
 
 export interface NewHomeInput {

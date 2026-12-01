@@ -20,7 +20,29 @@ async function rows<T = any>(p: PromiseLike<{ data: T[] | null; error: { message
   return data ?? [];
 }
 
+const planMembers = async () => {
+  const subs = await rows(sb().from('subscriptions').select('plan').eq('status', 'active'));
+  const m: Record<string, number> = {};
+  for (const s of subs) m[s.plan] = (m[s.plan] ?? 0) + 1;
+  return m;
+};
+
 export const liveAdmin: AdminApi = {
+  async plans() {
+    const [list, members] = await Promise.all([rows(sb().from('plans').select('*').order('sort')), planMembers()]);
+    return list.map((p: any) => ({ id: p.id, name: p.name, tagline: p.tagline, price: p.price_month, benefits: p.benefits ?? [],
+      autoApproveUpto: p.auto_approve_upto, highlight: p.highlight, active: p.active, members: members[p.id] ?? 0 }));
+  },
+  savePlan: (p) => rpc('admin_save_plan', { p_id: p.id, p_name: p.name, p_tagline: p.tagline, p_price: p.price, p_benefits: p.benefits,
+    p_auto_approve: p.autoApproveUpto, p_highlight: p.highlight, p_active: p.active }),
+  async serviceAreas(q) {
+    let query = sb().from('societies').select('id, name, locality, in_service, homes(count), waitlist(count)').order('in_service', { ascending: false }).order('name').limit(60);
+    const t = (q ?? '').trim().replace(/[,()%*\\]/g, ' ');
+    query = t ? query.or(`name.ilike.%${t}%,locality.ilike.%${t}%`) : query.eq('in_service', true);
+    return (await rows(query)).map((s: any) => ({ id: s.id, name: s.name, locality: s.locality, inService: s.in_service,
+      homes: s.homes?.[0]?.count ?? 0, waitlist: s.waitlist?.[0]?.count ?? 0 }));
+  },
+  setServiceArea: (id, on) => rpc('admin_set_service_area', { p_society: id, p_on: on }),
   overview: () => rpc('admin_overview'),
 
   async users(q, role) {

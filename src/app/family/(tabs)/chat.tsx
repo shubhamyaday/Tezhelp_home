@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Text, Button, Row, inr } from '@/components/ui';
@@ -14,6 +15,11 @@ export default function Chat() {
   const [prefill, setPrefill] = useState<string | undefined>();
   const [callNote, setCallNote] = useState<string | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
+  // like WhatsApp: when the keyboard opens, keep the latest messages in view above it
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50));
+    return () => sub.remove();
+  }, []);
   const name = contact?.name ?? 'Your home manager';
   const first = name.split(' ')[0];
   const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -88,11 +94,13 @@ export default function Chat() {
           <Text variant="small" tone={color.teal900}>{callNote}</Text>
         </Pressable>
       ) : null}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           ref={scroller}
           onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
           contentContainerStyle={{ padding: 14, gap: 10 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
           {chat.map((m) =>
             m.doneFor ? (

@@ -142,7 +142,25 @@ export interface AuditEntry {
 }
 
 /** Everything the admin console can read or do. Live = Supabase admin RPCs; demo = in memory. */
+export interface AdminPlan {
+  id: 'essential' | 'plus' | 'family_office';
+  name: string;
+  tagline: string;
+  price: number;
+  benefits: string[];
+  autoApproveUpto: number;
+  highlight: boolean;
+  active: boolean;
+  members: number;
+}
+export interface ServiceSociety { id: string; name: string; locality: string; inService: boolean; homes: number; waitlist: number }
+
 export interface AdminApi {
+  plans(): Promise<AdminPlan[]>;
+  savePlan(p: Omit<AdminPlan, 'members'>): Promise<void>;
+  serviceAreas(q?: string): Promise<ServiceSociety[]>;
+  setServiceArea(societyId: string, on: boolean): Promise<void>;
+
   overview(): Promise<Overview>;
 
   users(q?: string, role?: Role | 'all'): Promise<AdminUser[]>;

@@ -45,14 +45,27 @@ export default function Account() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 onPress={() => setPlan(p.id)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, borderWidth: on ? 2 : 1, borderColor: on ? color.teal700 : color.line }}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, borderWidth: on ? 2 : 1, borderColor: on ? color.teal700 : color.line }}
               >
                 <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? color.teal700 : '#B9BDC4', alignItems: 'center', justifyContent: 'center' }}>
                   {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.teal700 }} /> : null}
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">{p.name}</Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Row style={{ gap: 6 }}>
+                    <Text variant="bodyStrong">{p.name}</Text>
+                    {p.highlight ? <View style={{ backgroundColor: color.teal50, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}><Text variant="meta" tone={color.teal900} style={{ fontSize: 11 }}>Most popular</Text></View> : null}
+                  </Row>
                   <Text variant="meta" tone={color.muted}>{p.description}</Text>
+                  {(on || p.highlight) && p.benefits?.length ? (
+                    <View style={{ gap: 3, marginTop: 6 }}>
+                      {p.benefits.map((b) => (
+                        <Row key={b} style={{ gap: 6, alignItems: 'flex-start' }}>
+                          <Text variant="meta" tone={color.teal700}>✓</Text>
+                          <Text variant="meta" tone={color.ink2} style={{ flex: 1 }}>{b}</Text>
+                        </Row>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
                 <Text style={{ fontFamily: font.display, fontSize: 16 }}>{inr(p.pricePerMonth)}/mo</Text>
               </Pressable>

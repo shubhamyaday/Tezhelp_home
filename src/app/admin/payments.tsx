@@ -9,13 +9,15 @@ type Tab = 'payouts' | 'subscriptions' | 'ledger';
 const PAYOUT: Record<string, [string, string]> = {
   pending: [color.saffron50, color.saffron800], processing: [color.blue50, color.blue800], paid: [color.teal50, color.teal900], failed: ['#F8D9D4', '#8A1F11'],
 };
-const PRICE: Record<string, number> = { essential: 2999, plus: 5999, family_office: 9999 };
+
 
 export default function Payments() {
   const [tab, setTab] = useState<Tab>('payouts');
   const payouts = useLoad(() => adminApi.payouts());
   const subs = useLoad(() => adminApi.subscriptions());
   const ledger = useLoad(() => adminApi.ledger());
+  const plans = useLoad(() => adminApi.plans());
+  const PRICE: Record<string, number> = Object.fromEntries((plans.data ?? []).map((p) => [p.id, p.price]));
   const act = useAction();
   const doAct = async (key: string, fn: () => Promise<unknown>, done: string) => { if (await act.run(key, fn, done)) payouts.reload(); };
 

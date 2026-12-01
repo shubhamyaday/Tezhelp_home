@@ -18,6 +18,7 @@ export default function FamilyTabs() {
   return (
     <Tabs
       screenOptions={{
+        tabBarHideOnKeyboard: true,
         headerShown: false,
         tabBarActiveTintColor: color.teal700,
         tabBarInactiveTintColor: color.muted,

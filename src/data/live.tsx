@@ -7,7 +7,7 @@ import { registerPush } from '@/lib/push';
 import { plans as PLANS } from './mock';
 import type { Store } from './storeTypes';
 import type {
-  Appliance, ChatMessage, Contact, Home, OutgoingMedia, JobStep, PlanId, RequestStatus, Role, ServiceRequest, Staff, Upcoming, Vendor,
+  Appliance, ChatMessage, Contact, Home, OutgoingMedia, Plan, JobStep, PlanId, RequestStatus, Role, ServiceRequest, Staff, Upcoming, Vendor,
 } from './types';
 
 /** Supabase-backed store. Reads go through RLS; writes go through RPCs and Edge Functions. */
@@ -195,6 +195,15 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     }) } : prev));
   }, []);
   const [chatTick, setChatTick] = useState(0);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  useEffect(() => {
+    sb().from('plans').select('*').eq('active', true).order('sort').then(({ data }) => {
+      if (data?.length) setPlans(data.map((p: any) => ({
+        id: p.id, name: p.name, description: p.tagline, pricePerMonth: p.price_month, benefits: p.benefits ?? [],
+        highlight: p.highlight, autoApproveUpto: p.auto_approve_upto,
+      })));
+    });
+  }, [session]);
   const chatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pushLocal = (m: ChatMessage) => setD((prev) => ({ ...prev, chat: [...prev.chat, m] }));
@@ -276,7 +285,7 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
     homeId: d.homeId,
     vendorId: d.vendorId,
     homes: d.homes, appliances: d.appliances, staff: d.staff, upcoming: d.upcoming, vendors: d.vendors,
-    plans: PLANS, plan: d.plan, wallet: d.wallet, requests: d.requests, chat: d.chat, completeness: d.completeness,
+    plans: plans.length ? plans : PLANS, plan: d.plan, wallet: d.wallet, requests: d.requests, chat: d.chat, completeness: d.completeness,
 
     pinStatus: (phone) => callFn('pin-auth', { action: 'status', phone }),
     pinSignIn: async (phone, pin) => {
@@ -303,10 +312,11 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
 
     searchSocieties: async (q) => {
       const term = q.trim().replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ');
-      const { data } = await sb().from('societies').select('id, name, locality, city')
-        .or(`name.ilike.%${term}%,locality.ilike.%${term}%`).order('name').limit(8);
-      return (data ?? []).map((x: any) => ({ id: x.id, name: x.name, locality: x.locality, city: x.city }));
+      const { data } = await sb().from('societies').select('id, name, locality, city, in_service, service_area')
+        .or(`name.ilike.%${term}%,locality.ilike.%${term}%`).order('in_service', { ascending: false }).order('name').limit(10);
+      return (data ?? []).map((x: any) => ({ id: x.id, name: x.name, locality: x.locality, city: x.city, inService: !!x.in_service, serviceArea: x.service_area }));
     },
+    joinWaitlist: async (societyId) => { await rpc('join_waitlist', { p_society: societyId }); },
     createHome: (input) => after((async () => {
       const homeId = await rpc<string>('create_home', {
         p_society: input.societyId, p_tower: input.tower, p_unit: input.unit, p_bhk: input.bhk, p_kind: input.kind,
@@ -383,7 +393,7 @@ export function LiveStoreProvider({ children, Ctx }: { children: React.ReactNode
 
     requestById,
     refresh,
-  }), [d, ready, session, requestById, refresh, finishPin, sendOptimistic, postChat, chatTick]);
+  }), [d, ready, session, requestById, refresh, finishPin, sendOptimistic, postChat, chatTick, plans]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

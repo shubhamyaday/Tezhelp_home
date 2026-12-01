@@ -210,4 +210,21 @@ try {
   await expectErr('vendor cannot upload to a home chat', () => q(`insert into storage.objects (bucket_id, name) values ('chat', $1)`, [`${hh}/x.jpg`]), 'row-level security');
   check('vendor cannot read home chat files', (await q(`select count(*)::int n from storage.objects where bucket_id='chat'`))[0].n === 0);
   check('vendor cannot see home contact', (await q('select home_contact($1) c', [hh]))[0].c === null);
+
+  // ---------- launch area + plans ----------
+  await su();
+  const outside = (await q(`select id from societies where not in_service limit 1`))[0].id;
+  check('Golf Course Road societies are open', (await q(`select count(*)::int n from societies where in_service`))[0].n >= 30, (await q(`select count(*)::int n from societies where in_service`))[0].n);
+  await as(F2);
+  await expectErr('homes outside the launch area are blocked', () => q(`select create_home($1,'B','901',p_consent=>true)`, [outside]), 'not_in_service_area');
+  await q(`select join_waitlist($1)`, [outside]); await q(`select join_waitlist($1)`, [outside]);
+  check('plans readable by members', (await q(`select count(*)::int n from plans where active`))[0].n === 3);
+  await expectErr('family cannot change prices', () => q(`select admin_save_plan('plus','Plus','',1,'{}',0,false,true)`), 'admin_only');
+  await as(A);
+  check('waitlist recorded once', (await q(`select count(*)::int n from waitlist`))[0].n === 1);
+  await q(`select admin_save_plan('plus','Plus','Everything handled',6499,array['Unlimited requests','Priority response'],3000,true,true)`);
+  check('admin sets plan price', (await q(`select price_month from plans where id='plus'`))[0].price_month === 6499);
+  await q(`select admin_set_service_area($1, true)`, [outside]);
+  check('admin opens a society', (await q(`select in_service from societies where id=$1`, [outside]))[0].in_service === true);
+  check('overview reads plan prices', typeof (await q('select admin_overview() o'))[0].o.mrr === 'number');
 } catch (e) { console.log('ABORTED', e.message); process.exitCode = 1; }

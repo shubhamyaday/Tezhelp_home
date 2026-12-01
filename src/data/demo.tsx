@@ -63,9 +63,9 @@ const initial: State = {
 };
 
 const societies: Society[] = [
-  { id: 'soc-lakeside', name: 'DLF Park Place', locality: 'Sector 54, Golf Course Road', city: 'Gurugram', homesOnTezHelp: 32 },
-  { id: 'soc-palm', name: 'M3M Golf Estate', locality: 'Sector 65, Golf Course Extension Road', city: 'Gurugram', homesOnTezHelp: 11 },
-  { id: 'soc-brigade', name: 'Nirvana Country', locality: 'Sector 50', city: 'Gurugram', homesOnTezHelp: 0 },
+  { id: 'soc-lakeside', name: 'DLF Park Place', locality: 'Sector 54, Golf Course Road', city: 'Gurugram', homesOnTezHelp: 32, inService: true },
+  { id: 'soc-palm', name: 'DLF The Crest', locality: 'Sector 54, Golf Course Road', city: 'Gurugram', homesOnTezHelp: 11, inService: true },
+  { id: 'soc-brigade', name: 'Nirvana Country', locality: 'Sector 50', city: 'Gurugram', homesOnTezHelp: 0, inService: false },
 ];
 
 export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode; Ctx: React.Context<Store | null> }) {
@@ -116,6 +116,7 @@ export function DemoStoreProvider({ children, Ctx }: { children: React.ReactNode
     demoEnter: (role) => dispatch({ type: 'enter', role, homeId: role === 'family' ? seed.CURRENT_HOME_ID : null }),
     signOut: async () => dispatch({ type: 'signOut' }),
 
+    joinWaitlist: async () => { await wait(300); },
     searchSocieties: async (q) => { const t = q.toLowerCase().trim(); return societies.filter((x) => `${x.name} ${x.locality}`.toLowerCase().includes(t)); },
     createHome: async (input) => {
       await wait(500);

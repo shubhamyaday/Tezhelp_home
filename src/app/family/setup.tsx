@@ -36,7 +36,8 @@ function auditSlots() {
 }
 
 export default function Setup() {
-  const { signedIn, homeId, searchSocieties, createHome } = useStore();
+  const { signedIn, homeId, searchSocieties, createHome, joinWaitlist } = useStore();
+  const [waitlisted, setWaitlisted] = useState(false);
   const [step, setStep] = useState(0);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Society[]>([]);
@@ -62,7 +63,7 @@ export default function Setup() {
   if (!signedIn) return <Redirect href="/sign-in" />;
   if (homeId && step === 0) return <Redirect href="/family/home" />;
 
-  const canNext = [!!society && unit.trim().length > 0, true, true, consent][step];
+  const canNext = [!!society && society.inService !== false && unit.trim().length > 0, true, true, consent][step];
 
   const finish = async () => {
     setBusy(true);
@@ -113,12 +114,28 @@ export default function Setup() {
         {step === 0 ? (
           <>
             <Text variant="h1">Where's your home?</Text>
+            <Text variant="small" tone={color.ink2}>We're live in premium societies on Golf Course Road, Gurugram.</Text>
             <Field label="Society or building" placeholder="Society name or sector, e.g. DLF Park Place" value={q} onChangeText={(v) => { setQ(v); setSociety(null); }} />
             {!society && results.map((r) => (
-              <Pressable key={r.id} accessibilityRole="button" onPress={() => { setSociety(r); setQ(r.name); setResults([]); }}>
-                <Card><Text variant="bodyStrong">{r.name}</Text><Text variant="meta" tone={color.muted}>{r.locality}, {r.city}</Text></Card>
+              <Pressable key={r.id} accessibilityRole="button" onPress={() => { setSociety(r); setQ(r.name); setResults([]); setWaitlisted(false); }}>
+                <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1 }}><Text variant="bodyStrong">{r.name}</Text><Text variant="meta" tone={color.muted}>{r.locality}, {r.city}</Text></View>
+                  {r.inService ? (
+                    <View style={{ backgroundColor: color.teal50, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}><Text variant="meta" tone={color.teal900} style={{ fontSize: 11 }}>Available</Text></View>
+                  ) : (
+                    <Text variant="meta" tone={color.muted} style={{ fontSize: 11 }}>Coming soon</Text>
+                  )}
+                </Card>
               </Pressable>
             ))}
+            {society && society.inService === false ? (
+              <Card tone="warn" style={{ gap: 8 }}>
+                <Text variant="bodyStrong">We're not in {society.name} yet</Text>
+                <Text variant="small" tone={color.ink2}>TezHelp is starting with Golf Course Road. Join the waitlist and we'll message you the day we open in your society.</Text>
+                <Button label={waitlisted ? "You're on the waitlist ✓" : 'Join the waitlist'} size="m" disabled={waitlisted}
+                  onPress={() => joinWaitlist(society.id).then(() => setWaitlisted(true)).catch(() => setWaitlisted(true))} />
+              </Card>
+            ) : null}
             {society?.homesOnTezHelp ? (
               <Card tone="teal">
                 <Text variant="smallStrong" tone={color.teal900} style={{ fontSize: 14 }}>{society.homesOnTezHelp} homes here already use TezHelp</Text>

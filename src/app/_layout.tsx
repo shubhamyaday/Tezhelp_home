@@ -4,6 +4,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StoreProvider } from '@/data/store';
 import { BannerBar } from '@/components/BannerBar';
 import { color } from '@/theme/tokens';
@@ -27,6 +28,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
       <StoreProvider>
         <StatusBar style="dark" />
         <View style={{ flex: 1 }}>
@@ -34,6 +36,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.canvas } }} />
         </View>
       </StoreProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

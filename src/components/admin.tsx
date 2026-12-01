@@ -9,7 +9,7 @@ import { color, font, radius } from '@/theme/tokens';
 
 /** Building blocks for the admin console. Same tokens as the other apps. */
 
-export type AdminSection = 'overview' | 'users' | 'homes' | 'requests' | 'vendors' | 'payments' | 'settings' | 'audit';
+export type AdminSection = 'overview' | 'users' | 'homes' | 'requests' | 'vendors' | 'payments' | 'plans' | 'settings' | 'audit';
 
 const NAV: { key: AdminSection; href: string; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
   { key: 'overview', href: '/admin', label: 'Overview', icon: 'activity' },
@@ -18,6 +18,7 @@ const NAV: { key: AdminSection; href: string; label: string; icon: React.Compone
   { key: 'requests', href: '/admin/requests', label: 'Requests', icon: 'inbox' },
   { key: 'vendors', href: '/admin/vendors', label: 'Vendors', icon: 'tool' },
   { key: 'payments', href: '/admin/payments', label: 'Payments', icon: 'credit-card' },
+  { key: 'plans', href: '/admin/plans', label: 'Plans & launch area', icon: 'tag' },
   { key: 'settings', href: '/admin/settings', label: 'Controls', icon: 'sliders' },
   { key: 'audit', href: '/admin/audit', label: 'Audit log', icon: 'file-text' },
 ];
@@ -114,7 +115,7 @@ export function Input({ label, style, ...rest }: React.ComponentProps<typeof Tex
     <View style={[{ gap: 4, flexBasis: 160, flexGrow: 1 }, style]}>
       <Text variant="meta" tone={color.ink2}>{label}</Text>
       <TextInput accessibilityLabel={label} placeholderTextColor={color.muted}
-        style={{ height: 44, borderWidth: 1, borderColor: color.lineStrong, borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#fff', fontFamily: font.body, fontSize: 14, color: color.ink }}
+        style={{ height: rest.multiline ? 132 : 44, paddingTop: rest.multiline ? 10 : 0, textAlignVertical: rest.multiline ? 'top' : 'center', borderWidth: 1, borderColor: color.lineStrong, borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#fff', fontFamily: font.body, fontSize: 14, lineHeight: rest.multiline ? 20 : undefined, color: color.ink }}
         {...rest} />
     </View>
   );

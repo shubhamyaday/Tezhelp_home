@@ -9,7 +9,19 @@ type Body =
   | { action: 'wallet_topup'; home_id: string; amount: number }
   | { action: 'subscribe'; home_id: string; plan: 'essential' | 'plus' | 'family_office' };
 
-const PLAN_ENV = { essential: 'RAZORPAY_PLAN_ESSENTIAL', plus: 'RAZORPAY_PLAN_PLUS', family_office: 'RAZORPAY_PLAN_FAMILY_OFFICE' } as const;
+/** Razorpay plans can't change price, so a new one is created whenever the admin changes the price. */
+async function razorpayPlanFor(planId: string): Promise<string> {
+  const db = admin();
+  const { data: p } = await db.from('plans').select('*').eq('id', planId).eq('active', true).maybeSingle();
+  if (!p) throw new HttpError(400, 'plan_not_available');
+  if (p.razorpay_plan_id && p.razorpay_price === p.price_month) return p.razorpay_plan_id;
+  const created = await razorpay<{ id: string }>('/plans', {
+    period: 'monthly', interval: 1,
+    item: { name: `TezHelp ${p.name}`, amount: p.price_month * 100, currency: 'INR', description: p.tagline || p.name },
+  });
+  await db.from('plans').update({ razorpay_plan_id: created.id, razorpay_price: p.price_month }).eq('id', planId);
+  return created.id;
+}
 
 serve(async (req) => {
   const body = await readJson<Body>(req);
@@ -34,7 +46,7 @@ serve(async (req) => {
   }
 
   if (body.action === 'subscribe') {
-    const planId = env(PLAN_ENV[body.plan]);
+    const planId = await razorpayPlanFor(body.plan);
     const sub = await razorpay<{ id: string; short_url: string }>('/subscriptions', {
       plan_id: planId,
       total_count: 120,

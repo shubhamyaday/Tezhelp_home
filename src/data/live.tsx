@@ -29,11 +29,7 @@ async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Prom
   if (error) throw new Error(error.message);
   return data as T;
 }
-async function invoke<T = unknown>(fn: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await sb().functions.invoke(fn, { body });
-  if (error) throw new Error(error.message);
-  return data as T;
-}
+const invoke = <T = unknown>(fn: string, body: Record<string, unknown>): Promise<T> => callFn<T>(fn, body);
 async function upload(bucket: string, path: string, uri: string) {
   const blob = await (await fetch(uri)).blob();
   const { error } = await sb().storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true });

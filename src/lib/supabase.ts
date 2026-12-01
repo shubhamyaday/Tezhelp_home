@@ -38,7 +38,21 @@ const FRIENDLY: Record<string, string> = {
   pin_too_simple: 'That PIN is too easy to guess. Avoid 123456 or repeated digits.',
   admin_only: 'Only admins can do this',
 };
-export const friendly = (code: string) => FRIENDLY[code] ?? code;
+const SETUP: Record<string, string> = {
+  ANTHROPIC_API_KEY: 'AI is not switched on yet: add the ANTHROPIC_API_KEY secret in Supabase.',
+  RAZORPAY_KEY_ID: 'Payments are not switched on yet: add the Razorpay keys in Supabase.',
+  RAZORPAY_KEY_SECRET: 'Payments are not switched on yet: add the Razorpay keys in Supabase.',
+  WHATSAPP_TOKEN: 'WhatsApp is not connected yet.',
+  WHATSAPP_PHONE_NUMBER_ID: 'WhatsApp is not connected yet.',
+};
+export const friendly = (code: string) => {
+  if (code.startsWith('missing_env_')) {
+    const k = code.slice('missing_env_'.length);
+    return SETUP[k] ?? `This feature needs the ${k} secret in Supabase.`;
+  }
+  if (code === 'Edge Function returned a non-2xx status code') return 'Something went wrong on the server. Please try again.';
+  return FRIENDLY[code] ?? code;
+};
 
 /** Calls an Edge Function and turns error bodies into readable messages. */
 export async function callFn<T = any>(name: string, body: Record<string, unknown>): Promise<T> {

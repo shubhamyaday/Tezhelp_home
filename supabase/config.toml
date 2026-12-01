@@ -25,3 +25,6 @@ verify_jwt = false
 
 [functions.pin-auth]
 verify_jwt = false
+
+[functions.ai-triage]
+verify_jwt = false
